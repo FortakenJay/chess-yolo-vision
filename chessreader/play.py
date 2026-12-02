@@ -35,9 +35,11 @@ from .display import (
 from .engine import Analysis, EngineWorker
 from .geometry import BoardCamera
 from .health import compare_occupancy
+from .leak import review_url
 from .openings import book_for
 from .session import GameSession, Phase, SessionHooks
 from .settings import PROJECT_DIR, Settings, resolve_path
+from .storage import GameRecord
 from .stream import FrameGrabber
 
 if TYPE_CHECKING:
@@ -101,6 +103,12 @@ def make_promotion_chooser(settings: Settings, session_ref: list):
     return choose
 
 
+def say_where_to_review(record: GameRecord, url: str) -> None:
+    """After a game, point at LEAK's review: paste the saved PGN there to go through it move by move."""
+    if record.board.move_stack:
+        logger.info("Game saved to %s. Review it on LEAK: %s (paste the PGN, pick your colour)", record.path, url)
+
+
 class Services:
     """The engine's analysis (shown in the Board window) and the bridge to the coach. Both optional."""
 
@@ -114,6 +122,9 @@ class Services:
             hooks.analyse = self.engine.submit
         if self.coach:
             self.coach.attach(hooks)
+        where = review_url(settings.leak)
+        if where:
+            hooks.on_game_end.append(lambda record: say_where_to_review(record, where))
         return hooks
 
     def close(self) -> None:

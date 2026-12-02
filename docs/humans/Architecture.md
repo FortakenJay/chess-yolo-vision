@@ -83,6 +83,13 @@ is posted as a FEN (`POST /position`), with `POST /game/new` and `POST /game/end
 a `coach/` folder. `chessreader` checks whether a `coach/` folder exists and only then offers the
 `coach` command, so the two repos share these files unchanged.
 
+## The seam to LEAK
+
+[LEAK](https://chess.jihbinluo.com) is the training site: it studies a player's games and drills
+their weak spots. `chessreader/leak.py` only builds links to it. With `leak.username` set, the end
+of a game logs the LEAK review page to paste the PGN into. Nothing is sent; with no username there
+are no links.
+
 ## Find your way
 
 - By file: [`docs/llm/FILEMAP.md`](../llm/FILEMAP.md).

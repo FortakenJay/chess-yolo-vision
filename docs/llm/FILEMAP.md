@@ -47,6 +47,7 @@ pyproject.toml              deps, ruff, mypy, pytest. extras: dev, yolo
 | `replay.py` | `run_replay`: a recorded session through the live pipeline |
 | `engine.py` | `EngineWorker` (background thread on the socket), `Analysis`, `to_analysis` |
 | `coach_bridge.py` | `CoachBridge`: posts each accepted position to `coach.url`, if set |
+| `leak.py` | Links into LEAK (the training site): `review_url`, `drill_url`, `leak_motif`. Off without `leak.username` |
 | `storage.py` | `GameRecord` (PGN), `SessionRecorder` |
 | `openings.py`, `data/openings.tsv` | Opening book: 1,370 lines |
 | `display.py` | OpenCV drawing helpers |

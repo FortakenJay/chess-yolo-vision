@@ -6,7 +6,7 @@
 python -m pytest -q
 ```
 
-No camera, no AI key and no network needed. 86 tests, plus 2 that need a `coach/` folder and skip
+No camera, no AI key and no network needed. 103 tests, plus 2 that need a `coach/` folder and skip
 here (they run in Pawnder).
 
 | File | Covers |

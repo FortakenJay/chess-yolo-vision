@@ -17,6 +17,10 @@ coach:                       # optional: send each move to a coach that listens,
   url: ''                    # e.g. http://localhost:8000; empty = moves are not sent anywhere
   player: ''                 # side to coach: white, black or both; '' = pick it on the coach's page
 
+leak:                        # optional: links to LEAK, the training site, after a game
+  url: https://chess.jihbinluo.com
+  username: ''               # your Chess.com username on LEAK; empty = no links
+
 ai:                          # optional, off: let an AI break ties when the camera is unsure (tier 3)
   check_unsure_moves: false  # true = show before/after photos to the AI before asking you. Needs a key in .env
   provider: auto             # auto = whichever key is in .env | gemini | groq | openrouter | openai | anthropic | nebius | ollama | custom

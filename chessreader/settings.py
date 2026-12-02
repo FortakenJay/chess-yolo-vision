@@ -175,6 +175,13 @@ class CoachSettings(BaseModel):
     player: Literal["", "white", "black", "both"] = ""  # side to coach; empty = picked on the coach's page
 
 
+class LeakSettings(BaseModel):
+    """Optional links to LEAK, the training site. With no username there are no links."""
+
+    url: str = "https://chess.jihbinluo.com"
+    username: str = ""  # your Chess.com username on LEAK
+
+
 class Settings(BaseModel):
     camera: CameraSettings = Field(default_factory=CameraSettings)
     calibration: CalibrationSettings = Field(default_factory=CalibrationSettings)
@@ -191,6 +198,7 @@ class Settings(BaseModel):
     record: RecordSettings = Field(default_factory=RecordSettings)
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
     coach: CoachSettings = Field(default_factory=CoachSettings)
+    leak: LeakSettings = Field(default_factory=LeakSettings)
 
 
 def load_settings(config_path: str | Path = DEFAULT_CONFIG) -> Settings:

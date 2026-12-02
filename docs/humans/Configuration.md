@@ -29,6 +29,13 @@ watch it with `python run.py engine analyse`.
 | `url` | `''` | When set (e.g. `http://localhost:8000`), every accepted move is posted there as a FEN. [Pawnder](https://github.com/FortakenJay/pawnder)'s coach listens on it. Empty: nothing is sent |
 | `player` | `''` | Side that coach should coach: `white`, `black` or `both`. Empty: picked on its page |
 
+## leak — optional links to the training site
+
+| Key | Default | Meaning |
+|---|---|---|
+| `url` | `https://chess.jihbinluo.com` | Where LEAK lives |
+| `username` | `''` | Your Chess.com username on LEAK. When set, the log names the LEAK page to paste a finished game's PGN into. Empty: no links. Nothing is ever sent |
+
 ## ai — optional tie-break for unsure moves (tier 3)
 
 Off by default. When the camera can't decide between two or three moves, it can show the before and

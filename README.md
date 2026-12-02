@@ -157,7 +157,7 @@ Measured, with the conditions. Details and dates: [Testing](docs/humans/Testing.
 | Synthetic 16-move game at about 1 frame per second | 16 of 16 read, 94% without asking |
 | The 2026-12-02 refactor that added the engine socket | All 12 recorded sessions replay byte-identical to the code before it |
 | The example home-made engine on the bundled game | Flags the same blunder Stockfish does (9... Qc8) |
-| Test suite | 86 tests; no camera, key or network needed |
+| Test suite | 103 tests; no camera, key or network needed |
 
 ## Limitations
 
@@ -172,18 +172,19 @@ Measured, with the conditions. Details and dates: [Testing](docs/humans/Testing.
 - **It shows numbers, it does not explain them.** An evaluation and a best move, no words. For a
   coach that speaks, see Pawnder below.
 
-## Chess YOLO Vision and Pawnder
+## Three projects, one loop
 
-Two repos, one line between them.
-
-| Repo | What it is | Pick it when |
+| Project | Job | Link to the next |
 |---|---|---|
-| **Chess YOLO Vision** (this one) | The eyes. The camera reads the game; an engine you can swap shows its evaluation; a PGN comes out | You want the board read, or you are plugging in your own engine |
-| [Pawnder](https://github.com/FortakenJay/pawnder) | The eyes, plus a coach: it decides when to speak, an AI words it, an e-paper screen shows it | You want to be coached while you play |
+| **Chess YOLO Vision** (this one) | The eyes. The camera reads the game; an engine you can swap shows its evaluation; a PGN comes out | Posts each move to a coach (`coach.url`). After a game, the log gives the LEAK page to paste the PGN into (`leak.username`) |
+| [Pawnder](https://github.com/FortakenJay/pawnder) | The voice. This same code plus a coach that speaks up when you blunder and remembers what you keep missing | Its page links the weakness you keep repeating to LEAK's drill for that tactic |
+| [LEAK](https://chess.jihbinluo.com) | The trainer. Finds where a player's rating leaks across their games, then drills those positions | Reviews any PGN you paste, so a game from this board gets the same treatment as an online one |
+
+The club plays on a real board. The camera writes the game down. The coach says the one thing that
+mattered. LEAK turns the pattern into practice.
 
 Pawnder contains these same `chessreader/`, `engines/` and `ai/` folders, file for file, and adds a
-`coach/` folder. An engine that plugs in here plugs in there unchanged. To feed a running coach
-from this repo, set `coach.url` in `config.yaml`.
+`coach/` folder. An engine that plugs in here plugs in there unchanged.
 
 ## Fork it
 

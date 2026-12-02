@@ -54,7 +54,7 @@ And around them:
 | `config.yaml` | Every setting, commented. `engine` is at the top |
 | `firmware/CameraWebServer/` | The camera's Arduino sketch |
 | `ai/` | Optional and off: an AI tie-break for unsure moves. Ignore it until you want it |
-| `tests/` | 86 tests. `tests/test_engines.py` is the one about your engine |
+| `tests/` | 103 tests. `tests/test_engines.py` is the one about your engine |
 | `docs/` | This wiki. `docs/humans/` for people, `docs/llm/` for coding agents |
 | `graphify-out/` | A graph of the codebase: `GRAPH_REPORT.md` lists the hubs, `graph.html` is clickable |
 | `.claude/skills/` | Skills for coding agents working in this repo |

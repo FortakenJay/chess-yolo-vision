@@ -19,7 +19,7 @@ pre-commit install                     # optional: run the checks below on every
 
 | Tool | Command | What it guards |
 |---|---|---|
-| **pytest** | `python -m pytest -q` | 86 tests, no camera needed (see [Testing](Testing.md)) |
+| **pytest** | `python -m pytest -q` | 103 tests, no camera needed (see [Testing](Testing.md)) |
 | **ruff** (lint) | `ruff check .` | pycodestyle, pyflakes, import order, bugbear, pyupgrade, simplify, pylint, naming, and a complexity cap of 15 per function |
 | **ruff** (format) | `ruff format .` | One formatting style, 120 columns |
 | **mypy** | `mypy` | Types across `chessreader/`, `engines/` and `ai/`, with the pydantic plugin and `check_untyped_defs` |
