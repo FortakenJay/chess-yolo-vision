@@ -39,8 +39,8 @@ Every command accepts `--config <file>` to use a different settings file.
    resignation. Then **N** for a new game, or **Q** to quit.
 
 The PGN is in `exports/` from the first move on; it's rewritten after every move, so it's never lost.
-With `leak.username` set in `config.yaml`, the log also names the [LEAK](https://chess.jihbinluo.com)
-page to paste it into for a move-by-move review.
+With `leak.username` set in `config.yaml`, the log also names [LEAK](https://chess.jihbinluo.com)'s
+Board games page: choose that file there, pick your side, and the game joins your library.
 
 ## Keys
 

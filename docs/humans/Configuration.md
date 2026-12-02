@@ -34,7 +34,7 @@ watch it with `python run.py engine analyse`.
 | Key | Default | Meaning |
 |---|---|---|
 | `url` | `https://chess.jihbinluo.com` | Where LEAK lives |
-| `username` | `''` | Your Chess.com username on LEAK. When set, the log names the LEAK page to paste a finished game's PGN into. Empty: no links. Nothing is ever sent |
+| `username` | `''` | Your Chess.com username on LEAK. When set, the end of a game logs the link to LEAK's Board games page, which adds the saved PGN to your library. Empty: no links. Nothing is ever sent |
 
 ## ai — optional tie-break for unsure moves (tier 3)
 

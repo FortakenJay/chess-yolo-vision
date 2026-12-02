@@ -87,8 +87,9 @@ a `coach/` folder. `chessreader` checks whether a `coach/` folder exists and onl
 
 [LEAK](https://chess.jihbinluo.com) is the training site: it studies a player's games and drills
 their weak spots. `chessreader/leak.py` only builds links to it. With `leak.username` set, the end
-of a game logs the LEAK review page to paste the PGN into. Nothing is sent; with no username there
-are no links.
+of a game logs LEAK's Board games page (`/import/<you>`), where the saved PGN file is analysed and
+stored with the player's Chess.com games. Nothing is sent from here; with no username there are no
+links.
 
 ## Find your way
 

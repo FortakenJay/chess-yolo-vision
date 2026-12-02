@@ -1,9 +1,10 @@
 """Links into LEAK, the training site (https://chess.jihbinluo.com).
 
 LEAK studies a player's games and drills their weak spots. Two things here point at it: the game
-the camera just recorded (paste the PGN into LEAK's review), and the tactic a coach saw the player
-miss (LEAK drills the player's own positions with that tactic). Both are plain links: nothing is
-sent anywhere, and with no `leak.username` in config.yaml there are no links at all.
+the camera just recorded (LEAK's Board games page adds the PGN file to the player's library), and
+the tactic a coach saw the player miss (LEAK drills the player's own positions with that tactic).
+Both are plain links: nothing is sent anywhere, and with no `leak.username` in config.yaml there are
+no links at all.
 """
 
 from __future__ import annotations
@@ -48,6 +49,12 @@ def _base(leak: LeakSettings) -> str | None:
     if not leak.username.strip() or not leak.url.strip():
         return None
     return leak.url.rstrip("/")
+
+
+def import_url(leak: LeakSettings) -> str | None:
+    """LEAK's Board games page: upload a recorded game's PGN and it joins the player's library."""
+    base = _base(leak)
+    return f"{base}/import/{quote(leak.username.strip().lower())}" if base else None
 
 
 def review_url(leak: LeakSettings) -> str | None:
