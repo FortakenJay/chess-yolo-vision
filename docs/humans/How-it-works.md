@@ -1,5 +1,8 @@
 # How it works
 
+How a move gets from pixels to a PGN, in eleven steps. For the big picture first, see
+[Architecture](Architecture.md).
+
 ```
 camera ─▶ stream.py ─▶ session.py ──────────────────────────────────────────────────────┐
                         │ gating.py      is the board still?                              │
@@ -9,7 +12,7 @@ camera ─▶ stream.py ─▶ session.py ────────────�
                         │ confirm.py     confident? re-read? ask?                          │
                         │ health.py      still in sync? board moved?                        │
                         ▼                                                                   │
-              storage.py (PGN)   engine.py (Stockfish)   play.py (windows, keys)  ◀──────────┘
+              storage.py (PGN)   engine.py (the engine)  play.py (windows, keys)  ◀──────────┘
 ```
 
 `session.py` holds all game logic and has no UI, so live play (`play.py`) and the replay
@@ -36,7 +39,7 @@ python-chess guarantees the result is legal. YOLO is used only to tell what a pa
   - `stream`: reads the MJPEG stream on port 81 directly (no FFmpeg, which gave up while probing
     the slow stream).
 - On any failure it reconnects with backoff. Before reconnecting it checks the network and logs
-  whether the PC is on `ChessCam` at all.
+  whether the PC is on the camera's network at all.
 - Camera requests bypass any HTTP proxy (campus networks often set one).
 
 ## 2. Calibration — `calibration.py`
@@ -200,8 +203,9 @@ When the board becomes still (after following any camera shift):
 6. **Tier 2**: read 3 more still frames and average each move's score. Margin ≥ 800 (same score,
    unexplained, off-board and both-ends limits) → accepted. If the next move starts before the re-reads
    finish, it decides with the reads it has.
-7. **Tier 3** (off by default): before/after photos and the top 3 moves go to a vision LLM (Anthropic
-   API, `claude-sonnet-5-5`), which must answer with one of the listed moves.
+7. **Tier 3** (off by default, `ai.check_unsure_moves`): before/after photos and the top 3 moves go to
+   the configured AI (it must be a model that reads images), which must answer with one of the
+   listed moves. Any other answer is ignored.
 8. **Tier 4**: the top 3 are drawn as thin arrows with numbered badges (the last-move tint is
    hidden meanwhile); you press 1–3 or type it. The reference
    becomes the frame from when the question was asked, so a move made in the meantime isn't lost,
@@ -210,7 +214,7 @@ When the board becomes still (after following any camera shift):
    open, a clean (tier 1) read of a later still board is accepted without an answer, and a
    takeback by hand closes the question.
 
-Stockfish is never consulted here, so a blunder is recorded as played.
+The engine is never consulted here, so a blunder is recorded as played.
 
 ## 8. Health checks — `health.py`
 
@@ -239,10 +243,12 @@ promotion square and its colour matches. The most confident piece type wins; oth
   the time and tier. A reset (**R**) within the same second gets its own file (`_2`). Written to a
   temporary file and swapped in, after every move. A failed write is logged and retried; it never
   stops the game.
-- **Stockfish** is found from `engine.path`; if that file doesn't exist (a path written on another
-  computer), from `PATH`, the usual Homebrew/Linux locations, or an `engines/` folder in the
-  project. It runs in its own thread: 0.5 s per position, 3 lines, win/draw/loss when the engine
-  supports it. Only the newest position is analysed. Results go to the Board window.
+- **The engine** is whatever `engine.kind` names: Stockfish, another UCI program, or a Python class
+  ([Plug in your engine](Plug-in-your-engine.md)). Stockfish is found from `engine.path`; if that
+  file doesn't exist (a path written on another computer), from `PATH`, the usual Homebrew/Linux
+  locations, or `engines/bin/`. It runs in its own thread: 0.5 s per position, 3 lines,
+  win/draw/loss when the engine reports it. Only the newest position is analysed. Results go to the
+  Board window. A plugin that fails to load turns analysis off; it never stops the game.
 - **Session recording**: every frame plus the moves and calibration, for `replay`.
 
 ## 11. Opening theory — `openings.py`
@@ -264,3 +270,10 @@ downloaded; every line is checked for legality by the tests.
 - Loaded once at startup (~0.3 s); a lookup takes about 1 ms. A missing or broken book only turns
   the opening display and PGN tags off. Any TSV with the columns `eco`, `name`, `pgn` can replace it
   (`openings.book`).
+
+## After the record
+
+That is where this repo stops: a PGN, an evaluation, and (when `coach.url` is set) each accepted
+position posted over HTTP by `chessreader/coach_bridge.py` on a background thread. What a listener
+does with it is its own business. [Pawnder](https://github.com/FortakenJay/pawnder) asks the engine
+whether the move was a mistake and says so in a sentence.

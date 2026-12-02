@@ -2,17 +2,15 @@
 
 Tier 1: the best move clearly beats the runner-up -> accept.
 Tier 2: re-read a few more still frames and average the scores.
-Tier 3: ask a vision LLM to pick from the top 3 (skipped when offline or without an API key).
+Tier 3: ask an AI model that reads images to pick from the top 3 (off unless ai.check_unsure_moves).
 Tier 4: ask the player.
 
-Stockfish is never used to decide which move was played.
+The engine is never used to decide which move was played.
 """
 
 from __future__ import annotations
 
-import base64
 import logging
-import os
 from dataclasses import dataclass
 from enum import IntEnum
 
@@ -20,7 +18,10 @@ import chess
 import cv2
 import numpy as np
 
+from ai import AiError, ChatClient, connect
+
 from .matcher import Candidate, MatchResult
+from .settings import AiSettings
 
 logger = logging.getLogger(__name__)
 
@@ -116,36 +117,34 @@ def tier2_ok(result: MatchResult, cfg: ConfirmSettings) -> bool:
 
 
 class LlmJudge:
-    """Tier 3: show before/after photos and the top candidates to a vision model."""
+    """Tier 3: show before/after photos and the top candidates to an AI model that reads images.
 
-    PROMPT = "Which of these moves was played? Reply with exactly one UCI move from the list."
+    Uses the same provider and key as the coach (config.yaml `ai`, key in .env). It may only pick
+    from the candidates it is given; any other answer is ignored and the player is asked instead.
+    """
 
-    def __init__(self, model: str, enabled: bool = True, timeout_s: float = 30.0) -> None:
-        self.model = model
-        self.timeout_s = timeout_s
-        self.client = None
-        if not enabled:
-            return
-        if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
-            logger.info("Tier 3 (LLM) off: no ANTHROPIC_API_KEY in the environment or .env")
-            return
-        try:
-            import anthropic
+    SYSTEM = "You compare two photos of a chess board. Reply with exactly one UCI move from the list, nothing else."
 
-            self.client = anthropic.Anthropic(timeout=timeout_s, max_retries=1)
-        except Exception as exc:
-            logger.warning("Tier 3 (LLM) off: %s", exc)
+    def __init__(self, client: ChatClient | None) -> None:
+        self.client = client
+
+    @classmethod
+    def from_settings(cls, settings: AiSettings) -> LlmJudge:
+        client, why = connect(settings.provider, settings.model, settings.review_model, settings.base_url, 30.0)
+        if client is None:
+            logger.info("Tier 3 (AI check) off: %s", why)
+        return cls(client)
 
     @property
     def available(self) -> bool:
         return self.client is not None
 
     @staticmethod
-    def _jpeg_b64(image: np.ndarray) -> str:
+    def _jpeg(image: np.ndarray) -> bytes:
         ok, buf = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 90])
         if not ok:
             raise ValueError("couldn't encode image")
-        return base64.standard_b64encode(buf.tobytes()).decode("ascii")
+        return buf.tobytes()
 
     def choose(
         self,
@@ -157,55 +156,21 @@ class LlmJudge:
     ) -> chess.Move | None:
         if self.client is None or not candidates:
             return None
-        import anthropic
-
         listed = "\n".join(f"- {m.uci()} ({board.san(m)})" for m in candidates)
-        context = (
+        question = (
+            "The first photo is BEFORE the move, the second is AFTER it. "
             f"A camera watches a physical chess board. {orientation_note}\n"
             f"Position before the move (FEN): {board.fen()}\n"
             f"{'White' if board.turn else 'Black'} was to move. Candidate moves:\n{listed}\n\n"
-            f"{self.PROMPT}"
+            "Which of these moves was played?"
         )
         try:
-            response = self.client.beta.messages.create(
-                model=self.model,
-                max_tokens=2048,
-                output_config={"effort": "low"},
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-                messages=[
-                    {
-                        "role": "user",
-                        "content": [
-                            {"type": "text", "text": "BEFORE the move:"},
-                            {
-                                "type": "image",
-                                "source": {
-                                    "type": "base64",
-                                    "media_type": "image/jpeg",
-                                    "data": self._jpeg_b64(before),
-                                },
-                            },
-                            {"type": "text", "text": "AFTER the move:"},
-                            {
-                                "type": "image",
-                                "source": {"type": "base64", "media_type": "image/jpeg", "data": self._jpeg_b64(after)},
-                            },
-                            {"type": "text", "text": context},
-                        ],
-                    }
-                ],
+            text = self.client.chat(
+                self.SYSTEM, question, images=[self._jpeg(before), self._jpeg(after)], max_tokens=600, temperature=0
             )
-        except anthropic.APIConnectionError:
-            logger.warning("Tier 3: can't reach the Anthropic API (offline?)")
+        except AiError as exc:
+            logger.warning("Tier 3: %s", exc)
             return None
-        except anthropic.APIStatusError as exc:
-            logger.warning("Tier 3: API error %s: %s", exc.status_code, exc.message)
-            return None
-        if response.stop_reason == "refusal":
-            logger.warning("Tier 3: model declined")
-            return None
-        text = " ".join(b.text for b in response.content if b.type == "text").strip()
         by_uci = {m.uci(): m for m in candidates}
         answer = text.split()[0].strip(".,`'\"").lower() if text else ""
         if answer not in by_uci:

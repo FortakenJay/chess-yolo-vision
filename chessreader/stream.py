@@ -66,21 +66,25 @@ def bypass_proxy(host: str) -> None:
             os.environ[var] = ",".join([*hosts, host])
 
 
+_WIFI_HINT = "Is this computer on the camera's Wi-Fi (the phone hotspot, or ChessCam if the camera fell back to it)?"
+
+
 def check_camera_network(host: str, port: int, timeout: float) -> None:
     """Raise CameraUnreachableError with a hint about which network is wrong."""
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
             probe.connect((host, port))
             local_ip = probe.getsockname()[0]
+            host_ip = probe.getpeername()[0]  # chesscam.local resolved
     except OSError as exc:
-        raise CameraUnreachableError(f"No route to {host}: {exc}. Is Wi-Fi connected to ChessCam?") from exc
+        raise CameraUnreachableError(f"No route to {host}: {exc}. {_WIFI_HINT}") from exc
 
     try:
         with socket.create_connection((host, port), timeout=timeout):
             return
     except OSError as exc:
-        hint = "Is Wi-Fi connected to ChessCam?"
-        if not local_ip.startswith(host.rsplit(".", 1)[0] + "."):
+        hint = _WIFI_HINT
+        if not local_ip.startswith(host_ip.rsplit(".", 1)[0] + "."):
             hint = f"This PC's address on that route is {local_ip}, not on the camera network. {hint}"
         else:
             hint = f"PC is on the camera network ({local_ip}) but the ESP32 isn't answering. Check its serial log."

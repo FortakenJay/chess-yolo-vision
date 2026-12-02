@@ -7,10 +7,10 @@ and unexplained share.
 
 | Symptom | Cause / fix |
 |---|---|
-| `Can't reach ESP32 at 192.168.4.1 ... Is Wi-Fi connected to ChessCam?` | Connect the PC's Wi-Fi to `ChessCam`. After the ESP32 restarts, Windows sometimes joins another network |
+| `No route to 192.168.4.1 ...` or `Can't reach ESP32 ...` | The laptop and the camera are not on the same network. Connect the laptop's Wi-Fi to `ChessCam`; after the ESP32 restarts, Windows sometimes joins another network. If the camera joined your own Wi-Fi, set `camera.host` to `chesscam.local` or the IP it prints on the Serial Monitor |
 | `PC is on the camera network but the ESP32 isn't answering` | The ESP32 is stuck. Press its reset button, then check the Serial Monitor |
 | Stream fails with "connection reset" | Another viewer holds the single stream slot (often a browser tab on `192.168.4.1`). Close it, or use `camera.source: capture` (default) |
-| Very slow frames, timeouts, pings of hundreds of ms | The ESP32 itself is slow: see [hardware.md](hardware.md#camera-speed). Use a good 5 V supply, flash the current firmware, keep the antenna end uncovered and 1–3 m from the PC |
+| Very slow frames, timeouts, pings of hundreds of ms | The ESP32 itself is slow: see [hardware.md](Hardware.md#camera-speed). Use a good 5 V supply, flash the current firmware, keep the antenna end uncovered and 1–3 m from the PC |
 | Serial Monitor: `Camera init failed` | Wrong board in the Tools menu, or a loose camera ribbon. Use **ESP32 Wrover Module** |
 | Serial Monitor: `free psram 0` / `WARNING: no PSRAM found` | Tools → PSRAM → **Enabled**, upload again |
 | Windows says the hotspot password is wrong | The current firmware has no password. If you add one: Windows first asks for a router PIN; choose "Connect using a security key instead" |
@@ -52,7 +52,28 @@ and unexplained share.
 
 ## Engine
 
+Run `python run.py engine check` first: it says which engine `config.yaml` asks for and what is wrong.
+
 | Symptom | Fix |
 |---|---|
-| `Stockfish not found ...; analysis off` (eval bar never moves, no best move) | Stockfish isn't installed on this computer, or `engine.path` points somewhere else. Install it (macOS: `brew install stockfish`; or download it from stockfishchess.org and put it in `engines/` in the project) or set `engine.path`. A path that doesn't exist falls back to one found on `PATH` |
-| No eval shown | Stockfish needs ~0.5 s after each move; check the log for `Stockfish ready` and for Stockfish errors |
+| `Stockfish not found ...; analysis off` (eval bar never moves, no best move) | Stockfish isn't installed on this computer, or `engine.path` points somewhere else. Install it (macOS: `brew install stockfish`, Linux: `apt install stockfish`, Windows: download it from stockfishchess.org and put the `.exe` in `engines/bin/`) or set `engine.path` |
+| `Couldn't import engines.my_engine (...)` | A syntax or import error in your engine file. The message carries Python's own error |
+| `... has no class called MyEngine` | `engine.plugin` must be `module:Class`, spelled as in the file |
+| `Couldn't start ... as a UCI engine` | Run your program in a terminal and type `uci`. It must print `uciok`. Then `isready` must print `readyok` |
+| `score sign` checks fail in `engine check` | Your scores are from the mover's side. The contract wants White's side: build lines with `Line.for_side_to_move(board, pv, cp=score)` |
+| Eval bar jumps between + and − every move | The same bug, seen live |
+| `respects the time budget` warns | `analyse` must return in about `time_s` seconds. Check the clock inside your search loop |
+| No eval shown | The engine needs `engine.think_time_s` after each move; check the log for `Engine ready` and for engine errors |
+
+## AI tie-break (tier 3) and listeners
+
+Both are optional and off by default. Run `python run.py ai check` first: it sends one test request
+and prints the answer or the reason.
+
+| Symptom | Fix |
+|---|---|
+| `Tier 3 (AI check) off: no AI key ...` | `ai.check_unsure_moves` is on and there is no key in `.env`. Copy `.env.example` to `.env` and paste one, or turn the setting off |
+| `the key was rejected` (401/403) | The key is wrong, expired, or belongs to another provider than `ai.provider` |
+| `no model called ...` (404) | Model names change. Run `python run.py ai models` and set `ai.model` |
+| `rate limit reached` (429) | Free tiers allow a few requests a minute. That move is asked of you instead |
+| `Coach not reachable at ...` in the log | `coach.url` is set and nothing is listening there. Start the listener, or set `coach.url: ''` |

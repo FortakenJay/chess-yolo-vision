@@ -2,7 +2,19 @@
 .venv/
 __pycache__/
 *.pyc
+*.egg-info/
+build/
+dist/
+
+# Tool caches
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/
 
 # Created at runtime (per machine / per game)
 calib/
@@ -12,8 +24,35 @@ logs/
 sessions/
 exports/
 
-# Secrets
+# Secrets (copy .env.example to .env)
 .env
 
-# local Stockfish binary (see README: Quick start)
-engines/
+# A local engine binary (Stockfish, or your own UCI program) lives in engines/bin/
+engines/bin/
+engines/stockfish*
+
+# Coach runtime
+coach.db
+coach.db-*
+
+# Firmware secrets (copy the *.example.h files)
+firmware/**/config.h
+firmware/**/wifi_config.h
+
+# Per-machine agent settings
+*.local.json
+.cursor/hooks.json
+
+# graphify: keep the graph (graph.json, graph.html, GRAPH_REPORT.md, manifest.json), not the per-machine bits
+graphify-out/.graphify_*
+graphify-out/cache/
+graphify-out/cost.json
+
+# Third-party agent skills are restored from skills-lock.json (npx skills install), not committed.
+# The project's own skills in .claude/skills/ ARE committed.
+.agents/
+.cursor/
+.claude/skills/impeccable/
+.claude/agents/impeccable-*.md
+.impeccable/
+graphify-out/20*/

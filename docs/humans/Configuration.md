@@ -1,13 +1,55 @@
 # Configuration
 
-All settings are in [config.yaml](../config.yaml). Relative paths are relative to the project folder.
-Use another file with `--config <file>`.
+All settings are in [config.yaml](../../config.yaml), with a comment on each line. Relative paths are
+relative to the project folder. Use another file with `--config <file>`. Secrets (an AI key, if you
+use the optional tier 3) are not settings: they live in `.env`.
+
+The block you are most likely to change comes first.
+
+## engine — who judges
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | `false`: no eval bar, no best move. The camera still reads the game |
+| `kind` | `stockfish` | `stockfish` finds Stockfish on this computer. `uci` runs the UCI program at `path`. `python` loads the class named in `plugin` |
+| `path` | `''` | `stockfish`/`uci`: the program. For Stockfish, empty or a path that doesn't exist (e.g. a Windows path on a Mac) falls back to `PATH`, `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/games`, `/usr/bin` and `engines/bin/` |
+| `plugin` | `engines.my_engine:MyEngine` | `python`: `module:Class`. `engines.example_engine:ExampleEngine` is a full example |
+| `options` | `{}` | Extra UCI options, e.g. `{Hash: 128}`. Options the engine doesn't have are skipped with a warning |
+| `think_time_s` | `0.5` | Time per position for the Board window |
+| `multipv` | `3` | Lines asked for (2 are shown). An engine that returns one line is fine |
+| `show_best_moves` | `true` | `false` = training/review mode: hide best move and lines until the game ends |
+
+Manual: [Plug in your engine](Plug-in-your-engine.md). Check it with `python run.py engine check`,
+watch it with `python run.py engine analyse`.
+
+## coach — an optional listener
+
+| Key | Default | Meaning |
+|---|---|---|
+| `url` | `''` | When set (e.g. `http://localhost:8000`), every accepted move is posted there as a FEN. [Pawnder](https://github.com/FortakenJay/pawnder)'s coach listens on it. Empty: nothing is sent |
+| `player` | `''` | Side that coach should coach: `white`, `black` or `both`. Empty: picked on its page |
+
+## ai — optional tie-break for unsure moves (tier 3)
+
+Off by default. When the camera can't decide between two or three moves, it can show the before and
+after photos to an AI before asking you. The AI may only answer with a move from the list.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `check_unsure_moves` | `false` | Turn tier 3 on. Needs a key in `.env` and a model that reads images; costs one request per unsure move |
+| `provider` | `auto` | `auto` uses whichever key is in `.env`. Or name one: `gemini`, `groq`, `openrouter`, `openai`, `anthropic`, `nebius`, `ollama`, `custom` |
+| `model` | `''` | Empty: the provider's default from `ai/providers.py`. `python run.py ai models` lists what your key can use |
+| `base_url` | `''` | Only for `provider: custom`: any server that speaks the OpenAI chat API |
+| `timeout_s` | `20` | Seconds to wait before giving up and asking you |
+
+The free way to get a key: [aistudio.google.com/apikey](https://aistudio.google.com/apikey), then copy
+`.env.example` to `.env` and paste it after `GEMINI_API_KEY=`. Test with `python run.py ai check`.
 
 ## camera
 
 | Key | Default | Meaning |
 |---|---|---|
-| `host` | `192.168.4.1` | ESP32 address on the `ChessCam` hotspot |
+| `host` | `192.168.4.1` | The camera on its own `ChessCam` hotspot. If it joined your Wi-Fi instead: `chesscam.local`, or the IP it prints on the Serial Monitor |
 | `http_port` | `80` | `/capture`, `/control`, `/status` |
 | `stream_port` | `81` | `/stream` |
 | `source` | `capture` | `capture` polls snapshots (works with a browser open on the camera); `stream` reads the MJPEG stream (one viewer only) |
@@ -72,13 +114,6 @@ Use another file with `--config <file>`.
 Raising `t1_margin` makes it ask more often but makes mistakes less likely. Use `replay` to see
 the margins of real moves before changing it.
 
-## llm — tier 3 (off)
-
-| Key | Default | Meaning |
-|---|---|---|
-| `enabled` | `false` | Ask a vision LLM before asking you. Needs `ANTHROPIC_API_KEY` in a `.env` file in the project folder |
-| `model` | `claude-sonnet-5-5` | Anthropic model |
-
 ## health
 
 | Key | Default | Meaning |
@@ -88,16 +123,6 @@ the margins of real moves before changing it.
 | `track_min_px` | `2` | Follow the camera when the board corners shift more than this (px); see camera tracking |
 | `drift_every_s` | `10` | Check whether the board or camera moved more than tracking could follow |
 | `drift_threshold` | `0.45` | Share of the game-start edges that must still match |
-
-## engine — Stockfish
-
-| Key | Default | Meaning |
-|---|---|---|
-| `enabled` | `true` | |
-| `path` | your Stockfish | Windows: the `.exe`; macOS (Homebrew): `/opt/homebrew/bin/stockfish`. If the file doesn't exist (e.g. a Windows path on a Mac), Stockfish is looked for on `PATH`, in `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/games`, `/usr/bin` and in `engines/` in the project |
-| `think_time_s` | `0.5` | Time per position |
-| `multipv` | `3` | Lines analysed (2 are shown) |
-| `show_best_moves` | `true` | `false` = training/review mode: hide best move and lines until the game ends |
 
 ## openings — opening name and theory
 

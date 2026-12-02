@@ -1,16 +1,11 @@
-# Usage
+# Play a game
 
-Run everything from the project folder with the project's Python:
-
-```powershell
-.\.venv\Scripts\python run.py <command> [options]
-```
+Every command, every key, and how to recover from a mistake. Run everything from the project folder
+with the virtual environment active ([Setup](Setup.md) step 2):
 
 ```bash
-.venv/bin/python run.py <command> [options]     # macOS / Linux
+python run.py <command> [options]
 ```
-
-The examples below use the Windows form.
 
 ## Commands
 
@@ -18,7 +13,11 @@ The examples below use the Windows form.
 |---|---|
 | `play` | Play a game (default). Opens the Camera and Board windows |
 | `play --start` | Same, but finds the board and starts the game automatically when the starting position is seen |
-| `replay <folder or video> [--pgn file] [--llm]` | Run a recorded game through the reader and report accuracy |
+| `doctor` | Check this computer: packages, engine, camera |
+| `engine check` | Does the engine in `config.yaml` meet the contract? ([Plug in your engine](Plug-in-your-engine.md)) |
+| `engine analyse [pgn]` | Watch that engine judge a game, move by move. No camera needed |
+| `ai check` / `ai models` | Only for the optional tier 3: one test request to the AI / the models your key can use |
+| `replay <folder or video> [--pgn file] [--ai]` | Run a recorded game through the reader and report accuracy |
 | `check` | Checks the Wi-Fi/camera, applies camera settings, measures frames per second. No windows |
 | `calibrate` | Find the board again (interactive), then show the live views |
 | `view` | Live camera and top-down board with the grid; for checking calibration |
@@ -28,12 +27,12 @@ Every command accepts `--config <file>` to use a different settings file.
 
 ## A typical game
 
-1. Connect the PC's Wi-Fi to `ChessCam` and run `check` if you're not sure the camera is up.
+1. Connect the laptop's Wi-Fi to `ChessCam` and run `check` if you're not sure the camera is up.
 2. Set up the starting position.
-3. `.\.venv\Scripts\python run.py play --start`
+3. `python run.py play --start`
 4. The Board window shows the board from above with white at the bottom, and the eval panel.
 5. Make a move, take your hand away (also from the board's edges). Within a couple of seconds the
-   move's two squares light up, it appears in the move list, and Stockfish's eval updates.
+   move's two squares light up, it appears in the move list, and the engine's eval updates.
 6. If it asks (thin yellow arrows with numbered badges 1–3), press the right number. If it asked because your hand
    was still near the board, moving the hand away is often enough: a clear re-read is accepted.
 7. Finish with **E** and type the result (`w`, `b`, `d` or `u`) in the terminal, or **G** for a
@@ -84,15 +83,15 @@ shows).
 Under the move list the Board window names the opening, e.g. `C60 Ruy Lopez   theory: a6 Nf6 f5`:
 the ECO code, the name, and the moves the book knows from here (most mainline first). Once the game
 leaves the book it shows where: `C40 McConnell Defense   (out of book at move 3)`. The PGN gets
-the same name in its `ECO` and `Opening` tags. See [how-it-works.md](how-it-works.md#11-opening-theory--openingspy).
+the same name in its `ECO` and `Opening` tags. See [how-it-works.md](How-it-works.md#11-opening-theory--openingspy).
 
 ## Recording test material
 
 Every `play` session records all frames to `sessions/<date>_<time>/`. To score one later against
 the moves that were really played, save those moves as a PGN and run:
 
-```powershell
-.\.venv\Scripts\python run.py replay sessions\<date>_<time> --pgn my_game.pgn
+```bash
+python run.py replay sessions/<date>_<time> --pgn my_game.pgn
 ```
 
 Without `--pgn`, `replay` shows what was read, takebacks included, and the final position.

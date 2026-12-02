@@ -1,328 +1,231 @@
 # Chess YOLO Vision
 
-Reads a game played on a **real chess board** through an **ESP32 camera**, tracks every move with
-python-chess, shows Stockfish's evaluation live on the computer screen, and saves the game as PGN.
+**A camera that watches a real chess board and writes down the game. Bring your own engine.**
 
+*Jih et al., 2026*
+
+I built this because a real board keeps no record. Online, every move is saved and judged. Over the
+board, the game is gone when the pieces go back in the box. So a $10 camera watches the board. It
+reads each move, saves the game, and shows what an engine thinks. That engine can be yours.
+
+| | |
+|---|---|
+| ![Fig. 1: what the camera sees. Green is the board it found, red is what changed since the last move](docs/media/fig1-camera.jpg) | ![Fig. 2: the Board window. The same frame flattened, with the engine's evaluation, best move and lines](docs/media/fig2-board.jpg) |
+| *Fig. 1: what the camera sees.* | *Fig. 2: what the computer makes of it.* |
+
+## Abstract
+
+- **It reads moves without recognising pieces.** No markers, no special board. It compares the
+  board before and after and picks the one legal move that explains the change. Unsure moves are
+  re-read, then asked of you. The engine never decides which move was played, so a blunder is
+  recorded as played.
+- **The engine is a socket.** Stockfish judges by default. Any UCI program plugs in with two lines
+  of config. An engine you wrote in Python plugs in by filling one function.
+- **It stops at the record.** A PGN, a live evaluation, and every move offered over HTTP to whatever
+  wants to listen. A coach that talks is a separate project, [Pawnder](https://github.com/FortakenJay/pawnder),
+  built on top of this one.
+
+## Try it in five minutes
+
+No camera needed. Python 3.12 or newer.
+
+```bash
+git clone https://github.com/FortakenJay/chess-yolo-vision.git
 ```
- ESP32-WROVER CAM ──Wi-Fi "ChessCam"──▶ PC: chessreader ──▶ Board window (eval, best move, lines)
- (hotspot 192.168.4.1)                     │                ──▶ exports/game_*.pgn
-                                           └─ Stockfish     ──▶ sessions/ (every frame, for replay QA)
-```
 
-- No printed markers, no special board: it finds a normal board on its own (empty or in the starting position).
-- It doesn't try to recognise every piece. It compares the board before and after each move and
-  picks the **legal move** that best explains what changed. That's robust to a dim, low-resolution
-  camera and to pieces hiding each other.
-- Unsure moves are re-checked, then shown to you as 1/2/3 choices. **Stockfish never decides which
-  move was played**, so blunders are recorded as played.
-- It copes with a camera that sways or gets nudged (it follows the board), black pieces on dark
-  squares, and moves you take back by hand (they're undone automatically).
-- It names the opening as you play and shows the book's theory moves (1,370 lines, ECO A00–E99).
-
----
-
-## Contents
-
-1. [Quick start](#quick-start)
-2. [Hardware](#hardware)
-3. [Playing a game](#playing-a-game)
-4. [What it outputs](#what-it-outputs)
-5. [How it works](#how-it-works)
-6. [Project layout](#project-layout)
-7. [Configuration](#configuration)
-8. [Testing and QA](#testing-and-qa)
-9. [Status and known limitations](#status-and-known-limitations)
-10. [Further documentation](#further-documentation)
-
----
-
-## Quick start
-
-Run everything from this folder (`chess-yolo-vision`). Commands are shown for Windows
-(PowerShell) and macOS/Linux; the rest of the docs use the Windows form, so on macOS/Linux read
-`.\.venv\Scripts\python` as `.venv/bin/python` and `\` in paths as `/`.
-
-**1. Python environment** (Python 3.12 or newer; skip if `.venv` already exists)
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
+```bash
+cd chess-yolo-vision
 ```
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-```
-
-**2. Stockfish.** Put the path to the Stockfish program in [config.yaml](config.yaml) under
-`engine.path`. Windows: download it and use the `.exe`. macOS: `brew install stockfish`, then
-`/opt/homebrew/bin/stockfish` (Apple silicon) or `/usr/local/bin/stockfish` (Intel). If the
-configured path doesn't exist on this computer (say, a Windows path on a Mac), Stockfish is looked
-for on `PATH`, in those Homebrew folders and in an `engines/` folder here. Without Stockfish
-everything works except the eval bar and best moves (the log says `Stockfish not found`).
-
-**3. Camera.** Flash the ESP32 once ([docs/hardware.md](docs/hardware.md)), power it, and connect this
-computer's Wi-Fi to the open network **`ChessCam`**. Check it:
-
-```powershell
-.\.venv\Scripts\python run.py check
 ```
 
 ```bash
-.venv/bin/python run.py check
-```
-
-You should see `Camera set to SVGA 800x600` and `Stream OK`.
-
-**4. Play.** Set up the starting position, then:
-
-```powershell
-.\.venv\Scripts\python run.py play --start
+source .venv/bin/activate
 ```
 
 ```bash
-.venv/bin/python run.py play --start
+python -m pip install -r requirements.txt
 ```
 
-`--start` finds the board and starts the game automatically. Without it, press **S** once the
-pieces are set up.
+Install Stockfish (`brew install stockfish`, `sudo apt install stockfish`, or the `.exe` from
+[stockfishchess.org](https://stockfishchess.org/download/) dropped into `engines/bin/`). Then ask
+the doctor, and watch the engine judge a game:
 
----
+```bash
+python run.py doctor
+```
 
-## Hardware
+```bash
+python run.py engine analyse
+```
 
-| Part | Notes |
+```text
+Stockfish 19 judges demo_fork.pgn (0.3s a move). Evals are for White.
+
+  ...
+  8... Be6      +0.21
+  9. Nd5        +0.25
+  9... Qc8?     +2.58   lost 2.3; it wanted Nbd7
+  10. Nb6       +2.82
+  ...
+
+26 moves, 1 flagged (? lost 1.5 pawns or more, ?? lost 3 or more).
+```
+
+The full walk, camera included, with pictures: **[Setup](docs/humans/Setup.md)**.
+
+## Method
+
+![Fig. 3: the pipeline. The green dashed box is a socket](docs/media/system.svg)
+
+| Folder | Job |
 |---|---|
-| Freenove ESP32-WROVER CAM (OV2640, 4 MB PSRAM) | Firmware: [firmware/CameraWebServer](firmware/CameraWebServer) |
-| Any normal chess board and set | Light squares and dark squares must contrast; tested on a roll-up vinyl board |
-| Camera mount | Above the board, looking down. Near-overhead works best (tall pieces hide less). Small sways and nudges are followed automatically, but a mount that can't swing is best |
-| Computer | Windows 11 or macOS, Python 3.12 or newer. A GPU is not needed |
+| [`chessreader/`](chessreader) | **Reads.** Finds the board, waits until it is still, scores every legal move against what changed, writes the PGN, draws the two windows |
+| [`engines/`](engines) | **Judges.** One contract. Stockfish, any UCI program, or your Python class behind it |
+| [`firmware/`](firmware) | The ESP32 camera sketch |
+| [`ai/`](ai) | Optional and off: lets an AI break a tie when the camera is unsure between two moves |
 
-The ESP32 makes its own Wi-Fi hotspot, `ChessCam`, and is always at `192.168.4.1`. Campus
-networks such as eduroam can't be used (they need a username login and block devices from
-talking to each other). While on `ChessCam` the PC has no internet over Wi-Fi; Ethernet still works.
+How a move is read from pixels, with the maths: [How it works](docs/humans/How-it-works.md).
+The packages and the path of one move: [Architecture](docs/humans/Architecture.md).
 
-Arduino IDE settings, flashing, camera orientation and the camera speed problem are all in
-[docs/hardware.md](docs/hardware.md).
+## Plug in your engine
 
----
+![Fig. 4: three ways in, one socket](docs/media/engine-socket.svg)
 
-## Playing a game
+The app asks an engine one question: here is a position and a time budget, what are your best
+lines? Open [`engines/my_engine.py`](engines/my_engine.py). It already runs. Make it yours:
 
-1. Put the pieces in the starting position.
-2. Run `play --start` (see [Quick start](#quick-start)). Two windows open: **Camera** and **Board**.
-   It finds the board in the starting position each time, so a camera that moved since last time
-   is fine.
-3. Play normally. After each move, take your hand off the board and away from its edges; the move is
-   read once the board has been still for about a second.
-4. If the **Board** window shows thin yellow arrows with numbered badges 1–3, press the number of the move that was
-   played (or **T** to type it). If you just move your hand away instead, a clear re-read is
-   accepted without an answer.
-5. Changed your mind? Put the piece back where it was: the move is taken back automatically.
-   Straightening a piece (or standing a fallen one back up) isn't a move and isn't asked about.
-6. End with **E** (you'll be asked the result in the terminal), or **G** if someone resigned.
-   Made a mess of it? **R** resets: the game so far is kept as an unfinished PGN and a new one
-   starts from the starting position.
+```python
+class MyEngine(ExampleEngine):
+    name = "MyEngine 0.1"
 
-### Keys (click a window first)
+    def evaluate(self, board: chess.Board) -> int:
+        """Who is winning, in centipawns (100 = one pawn), FOR THE SIDE TO MOVE."""
+        score = 0
+        for piece in board.piece_map().values():
+            value = PIECE_VALUE[piece.piece_type]
+            score += value if piece.color == board.turn else -value
+        return score
+```
 
-| Key | Action |
+Turn it on in [`config.yaml`](config.yaml):
+
+```yaml
+engine:
+  kind: python                        # stockfish | uci | python
+  plugin: engines.my_engine:MyEngine
+```
+
+Check it against the contract, then watch it judge the same game Stockfish did:
+
+```bash
+python run.py engine check
+```
+
+```bash
+python run.py engine analyse
+```
+
+Have a compiled engine that speaks UCI? No Python at all: `kind: uci` and `path: engines/bin/yours`.
+The manual, with all four routes: **[Plug in your engine](docs/humans/Plug-in-your-engine.md)**.
+
+## On a real board
+
+| Part | Used here |
 |---|---|
-| S | Start the game (when not using `--start`) |
-| 1 / 2 / 3 | Pick the move when asked |
-| T | Type a move in the terminal (`Nf3` or `g1f3`) |
-| X | "No move happened": accept the board as it looks now (straightening a piece is usually recognised on its own) |
-| Z | Undo the last move (if the board still shows it, you'll be asked for the right one). Not needed when you put a move back by hand |
-| C | Recalibrate, if the board or camera moved more than it can follow. Pieces can stay where they are |
-| E | End the game and enter the result |
-| R | Reset: keep the game so far as an unfinished PGN and start over from the starting position (right away if it's set up) |
-| G | Give up / resign (enter who resigned) |
-| A | Abort the game (PGN kept, game marked unfinished) |
-| N | New game after one has ended |
-| Q | Quit (an unfinished game is saved with result `*`) |
+| Camera | Freenove ESP32-WROVER CAM (OV2640), about $10, mounted above the board |
+| Board and pieces | Any normal set with contrasting squares |
+| Computer | Windows, macOS or Linux. No GPU |
 
-More detail: [docs/usage.md](docs/usage.md).
+```bash
+python run.py play --start
+```
 
----
+Two windows open. Make a move and take your hand away. A second later the move is read, the PGN is
+saved and the evaluation updates. Flashing and mounting: [Setup](docs/humans/Setup.md) and
+[Hardware](docs/humans/Hardware.md). Every key and how to fix a misread: [Play a game](docs/humans/Play-a-game.md).
 
-## What it outputs
+## Results
 
-| Output | Where | Notes |
+Measured, with the conditions. Details and dates: [Testing](docs/humans/Testing.md).
+
+| What | Result |
+|---|---|
+| Real games recorded and replayed: 5 sessions, up to 20 plies, 2 with takebacks by hand | Board state right on every still frame (0 wrong of 290, 298, 627, 878 and 83). **0 wrong accepts** |
+| Synthetic 16-move game at about 1 frame per second | 16 of 16 read, 94% without asking |
+| The 2026-12-02 refactor that added the engine socket | All 12 recorded sessions replay byte-identical to the code before it |
+| The example home-made engine on the bundled game | Flags the same blunder Stockfish does (9... Qc8) |
+| Test suite | 86 tests; no camera, key or network needed |
+
+## Limitations
+
+- **The camera is slow.** 0.4 to 5 frames a second, with stalls. The ESP32 is the bottleneck. It
+  delays when a move is read; it does not cause wrong moves.
+- **A hand near the board means a question.** Nothing is accepted automatically while a hand or
+  sleeve rests on or beside the board.
+- **A big bump needs a key press.** Small camera sways are followed. A jump, or the board covered
+  while it moves, needs **C** to recalibrate.
+- **Under-promotion is weak.** The YOLO model reads this set poorly. The default is a queen; fix it
+  with **Z** then **T**.
+- **It shows numbers, it does not explain them.** An evaluation and a best move, no words. For a
+  coach that speaks, see Pawnder below.
+
+## Chess YOLO Vision and Pawnder
+
+Two repos, one line between them.
+
+| Repo | What it is | Pick it when |
 |---|---|---|
-| **Board** window | screen | Top-down board, last move as a soft tint of its two squares, dots for what the camera sees per square (refreshed after every move, shown only when sure), large eval + best move + win/draw/loss %, move list, opening name + theory moves, Stockfish's top 2 lines, eval bar |
-| **Camera** window | screen | Live camera, board outline, changed pixels in red, the outline of the move being considered, status line |
-| PGN | `exports/game_<date>_<time>.pgn` | Standard PGN with `ECO`/`Opening` tags, rewritten after every move; each move has a comment with its time and how it was confirmed |
-| Session recording | `sessions/<date>_<time>/` | Every frame (`frames/`), `frames.csv`, `moves.csv`, `calibration.json`. Used by `replay` |
-| Calibration | `calib/` | Board position in the camera image. Found again at each game start and followed when the camera shifts |
-| Log | `logs/run_<date>_<time>.log` | Everything, including each move read with its score |
+| **Chess YOLO Vision** (this one) | The eyes. The camera reads the game; an engine you can swap shows its evaluation; a PGN comes out | You want the board read, or you are plugging in your own engine |
+| [Pawnder](https://github.com/FortakenJay/pawnder) | The eyes, plus a coach: it decides when to speak, an AI words it, an e-paper screen shows it | You want to be coached while you play |
 
-Training/review mode: set `engine.show_best_moves: false` to hide the best move and engine lines
-during play (the eval still shows; everything is revealed when the game ends).
+Pawnder contains these same `chessreader/`, `engines/` and `ai/` folders, file for file, and adds a
+`coach/` folder. An engine that plugs in here plugs in there unchanged. To feed a running coach
+from this repo, set `coach.url` in `config.yaml`.
 
----
+## Fork it
 
-## How it works
+MIT licensed. If you are forking this for a club, the [Fork guide](docs/humans/Fork-guide.md) has
+the map, what to make your own and what you can delete. Three things keep a fork healthy:
 
-```
-frame ─▶ motion gate ─▶ change map (before vs after) ─▶ score every legal move ─▶ tiers ─▶ PGN + Stockfish
-             │                                                  ▲
-             └─ waits until the board is still      camera model: where each piece appears in the image
-```
+- Your engine lives in `engines/my_engine.py`, your settings in `config.yaml`. Stay there and
+  merging from upstream stays quiet.
+- CI runs `engine check` on your engine at every push.
+- `python run.py doctor` tells a new member what their laptop is missing.
 
-1. **Calibration.** OpenCV finds the board's grid (all 49 inner corners on an empty board, or the
-   empty middle four ranks of the starting position) and computes a homography to an 800×800
-   top-down view. This happens again at every game start; the saved calibration is kept only if it
-   lines the pieces up better. The piece colours in the starting position tell which side white is on.
-2. **Camera model.** From that homography the program recovers the camera's position and focal
-   length, so it can predict the outline of a piece of any type standing on any square, including
-   which pieces hide which.
-3. **Motion gate.** Consecutive frames are compared; the board is "still" after ~0.8 s and 2 frames
-   without motion. A hand over the board is motion.
-4. **Camera tracking.** Each still frame is matched to the last accepted one (ORB features +
-   RANSAC). If the camera shifted, the calibration moves with it; no recalibration needed.
-5. **Change map.** The new still frame is compared with the frame from the last accepted move, after
-   correcting the camera's automatic brightness changes. Besides brightness and colour it compares
-   local texture, which is how a black piece on a dark square shows up.
-6. **Move matching.** For every legal move, the pixels that move would change are predicted and
-   scored against the change map (a log-likelihood ratio). How visible black-on-dark and
-   white-on-light are is measured on your board at game start. Castling, en passant and captures
-   come out naturally. The best move and its margin over the runner-up are kept.
-7. **Takebacks.** If the change looks exactly like the last move undone, it's taken back.
-8. **Tiers.** 1: clear winner → accepted. 2: re-read a few more still frames and average.
-   3: (optional, off) ask a vision LLM. 4: ask you. Nothing is accepted automatically while a hand
-   rests right next to the board, or unless both ends of the move changed (a sleeve over one
-   square isn't a move).
-9. **Health checks.** Every 10 moves the per-square colours are compared with the tracked game;
-   every 10 s the board edges are checked to catch a move of the board or camera too big to follow.
-10. **Promotion.** The piece type is the only thing read by the YOLO model (`models/pieces.pt`);
-   default is a queen.
-11. **Openings.** A bundled book (1,370 lines, positions matched so transpositions count) names the
-   opening and lists the theory moves from the current position.
+## The wiki
 
-Full explanation with the maths: [docs/how-it-works.md](docs/how-it-works.md).
+Start at **[docs/Home.md](docs/Home.md)**.
 
----
-
-## Project layout
-
-```
-chess-yolo-vision/
-├── run.py                  entry point:  python run.py <command>
-├── config.yaml             all settings and thresholds
-├── pyproject.toml          package metadata, dependencies, ruff / mypy / pytest config
-├── requirements.txt        runtime dependencies only (pip install -e ".[dev]" for the dev tools)
-├── .pre-commit-config.yaml ruff, mypy and pytest on every commit
-├── chessreader/            the Python package
-│   ├── main.py             command line (play, replay, check, calibrate, view, record)
-│   ├── play.py             live game (LiveGame): windows, one handler per key, Stockfish
-│   ├── session.py          one game: gating → matching → tiers → PGN (no UI; shared by play, replay, tools)
-│   ├── stream.py           ESP32 camera: settings over /control, frame reader with reconnects
-│   ├── calibration.py      board detection, homography, manual corner clicking
-│   ├── geometry.py         camera model, piece outlines, orientation from piece colours
-│   ├── gating.py           motion gate
-│   ├── reader.py           change map (colour + texture), per-square occupancy, YOLO wrapper
-│   ├── matcher.py          legal-move scoring
-│   ├── confirm.py          tiers 1–4
-│   ├── health.py           sync and drift checks
-│   ├── tracking.py         follows camera shifts (feature matching between frames)
-│   ├── engine.py           Stockfish in a background thread
-│   ├── storage.py          PGN writer (with ECO/Opening tags) and the session recording for replay
-│   ├── openings.py         opening book: name, ECO, theory moves
-│   ├── data/openings.tsv   the book: 1,370 named lines
-│   ├── replay.py           replay a recorded session and score it against a PGN
-│   ├── display.py          drawing helpers
-│   └── settings.py         config loading
-├── tests/                  pytest suite (synthetic scenes) + tests/data/test_game.pgn
-├── tools/                  eval_sessions.py (score recorded games frame by frame) + its truth timelines
-├── firmware/CameraWebServer/   ESP32 sketch (Arduino)
-├── models/
-│   ├── pieces.pt           YOLO piece detector (13 classes), used for promotions only
-│   └── board_segmentation.pt   older board-finding model, kept but not used
-├── docs/                   detailed documentation
-└── calib/ exports/ sessions/ logs/ captures/   created at runtime (git-ignored)
-```
-
----
-
-## Configuration
-
-Everything lives in [config.yaml](config.yaml), with a comment on each line. The ones you're most
-likely to touch:
-
-| Setting | Default | What it does |
-|---|---|---|
-| `camera.source` | `capture` | `capture` polls snapshots (works even if a browser has the camera open); `stream` uses the MJPEG stream |
-| `camera.vflip` / `hmirror` | `true` / `false` | Image orientation; this camera needs `vflip` |
-| `engine.path` | your Stockfish | Empty disables analysis |
-| `engine.show_best_moves` | `true` | `false` = training mode |
-| `confirm.t1_margin` | `1500` | How clearly a move must win to be accepted without asking |
-| `reader.texture_weight` | `5` | How much texture counts in the change map (black pieces on dark squares) |
-| `health.track_min_px` | `2` | Camera shifts larger than this are followed |
-| `openings.show_book_moves` | `3` | Theory moves shown in the Board window (`0` = opening name only) |
-| `storage.white` / `black` | `White` / `Black` | Player names in the PGN |
-| `llm.enabled` | `false` | Tier 3; needs `ANTHROPIC_API_KEY` in a `.env` file |
-
-Every setting is explained in [docs/configuration.md](docs/configuration.md).
-
----
-
-## Testing and QA
-
-```powershell
-.\.venv\Scripts\python -m pytest tests -q
-```
-
-51 tests: calibration (corner extrapolation, never mirroring, save/load), the frame reader, the
-change map (black on dark, nudged edges, exposure), move matching on synthetic camera scenes
-(captures, both castles, en passant, promotion, missed moves, faint black-on-dark moves), finding
-Stockfish, the opening book (every line legal, transpositions), the Board window, the live key loop
-with a fake camera, and whole recorded games replayed end to end, including a bumped camera, moves taken
-back by hand, a hand or sleeve resting beside or on the board's edge, and a knocked-over pawn
-stood back up.
-
-**Replay a real game** to measure accuracy after changing anything:
-
-```powershell
-.\.venv\Scripts\python run.py replay sessions\<folder> --pgn tests\data\test_game.pgn
-```
-
-It prints, per move, what was read, the right move, the tier and the margin, then the auto-accept
-rate and the number of **wrong accepts** (target: 0). For games with takebacks,
-`tools/eval_sessions.py` checks every still frame against what was really on the board. Details and
-current results: [docs/testing.md](docs/testing.md).
-
-**Code quality.** ruff (lint + format), mypy and vulture all pass; `pre-commit` runs them with the
-tests on every commit. Setup and commands: [docs/development.md](docs/development.md).
-
----
-
-## Status and known limitations
-
-- Working: camera control, automatic calibration with pieces on the board, orientation, camera
-  tracking, motion gating, move matching (including black on dark squares), takebacks by hand,
-  tiers, PGN, Stockfish display, replay harness.
-- **Real games:** five recorded sessions (up to 20 plies, two with takebacks by hand, one where
-  only a fallen pawn was stood up) replay with the board state right on every still frame and no
-  wrong accepts. Questions remain only while a hand
-  or sleeve rests on or right beside the board. See [docs/testing.md](docs/testing.md).
-- **Camera speed:** about 0.4–5 frames per second with occasional stalls. The ESP32 itself is the
-  bottleneck ([docs/hardware.md](docs/hardware.md#camera-speed)). It slows down move reading, it
-  doesn't cause wrong moves.
-- **Camera mount:** small sways are followed, but a big jump (or the board covered while it moves)
-  still needs **C**.
-- Under-promotion relies on the YOLO model, which recognises this set poorly; default is a queen,
-  and you can correct it with Z and T.
-
-## Further documentation
-
-| Document | Contents |
+| For | Read |
 |---|---|
-| [docs/hardware.md](docs/hardware.md) | ESP32 board, firmware, Arduino settings, Wi-Fi hotspot, camera orientation, camera speed |
-| [docs/usage.md](docs/usage.md) | Every command and key, a typical game, recovering from mistakes |
-| [docs/how-it-works.md](docs/how-it-works.md) | The pipeline in detail, with the maths |
-| [docs/configuration.md](docs/configuration.md) | Every setting in `config.yaml` |
-| [docs/testing.md](docs/testing.md) | Tests, the replay harness, QA results |
-| [docs/development.md](docs/development.md) | Dev setup, ruff / mypy / pre-commit, verifying a change, code structure |
-| [docs/series-log.md](docs/series-log.md) | The build as episodes: each fix, its commit and tag, and how to film it |
-| [docs/troubleshooting.md](docs/troubleshooting.md) | Symptoms and fixes |
-| [docs/original-spec.md](docs/original-spec.md) | The original build specification (some parts since changed) |
+| Getting it running | [Setup](docs/humans/Setup.md) · [Hardware](docs/humans/Hardware.md) · [Troubleshooting](docs/humans/Troubleshooting.md) |
+| Your engine | [Plug in your engine](docs/humans/Plug-in-your-engine.md) |
+| Using it | [Play a game](docs/humans/Play-a-game.md) · [Configuration](docs/humans/Configuration.md) |
+| Understanding it | [How it works](docs/humans/How-it-works.md) · [Architecture](docs/humans/Architecture.md) · [Decision log](docs/humans/Decision-log.md) |
+| Changing it | [Fork guide](docs/humans/Fork-guide.md) · [Development](docs/humans/Development.md) · [Testing](docs/humans/Testing.md) |
+| The story | [Series log](docs/humans/Series-log.md): the build as episodes, each bug with its fix |
+
+Coding agents start at [`AGENTS.md`](AGENTS.md). The code graph is in
+[`graphify-out/`](graphify-out/GRAPH_REPORT.md); open `graphify-out/graph.html` to click through it.
+
+## Cite
+
+```bibtex
+@software{jih2026chessyolovision,
+  author = {Jih et al.},
+  title  = {Chess YOLO Vision: a camera that watches a real chess board and writes down the game},
+  year   = {2026},
+  url    = {https://github.com/FortakenJay/chess-yolo-vision}
+}
+```
+
+Stockfish is the default judge and python-chess does the rules.
+
+## License
+
+[MIT](LICENSE).
+
+*Jih et al., 2026*

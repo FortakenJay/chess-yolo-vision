@@ -1,10 +1,10 @@
+# Everything needed to run: the camera, the engine socket and the YOLO promotion check.
+# Developer tools (tests, lint): pip install -e ".[dev]"
 numpy
 opencv-python
 pydantic
 PyYAML
-python-chess
+chess
 python-dotenv
 requests
 ultralytics>=8.4.0
-anthropic
-pytest

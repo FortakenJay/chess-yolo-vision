@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-labelledby="t d">
+  <title id="t">The pipeline: camera, reader, engine</title>
+  <desc id="d">A camera above the board sends frames to chessreader, which reads each move. The engine socket judges the position: Stockfish, or an engine you plug in. Results go to a PGN file and the Board window. Each move can also be sent over HTTP to a listener such as the Pawnder coach.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#aaa69e"/></marker>
+    <style>
+      .bg{fill:#0d0d0d}.box{fill:#171717;stroke:#33322f;stroke-width:1.5}.swap{fill:#12261a;stroke:#2e7d42;stroke-width:2;stroke-dasharray:7 5}
+      .opt{fill:#171717;stroke:#33322f;stroke-width:1.5;stroke-dasharray:4 5}
+      .num{font:700 13px ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;fill:#77746e;letter-spacing:.12em}
+      .dir{font:500 13px ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;fill:#e8c9a0}
+      .verb{font:400 30px Anton,"Arial Narrow","Helvetica Neue",Impact,sans-serif;fill:#edeae4;letter-spacing:.03em}
+      .say{font:400 13.5px "Instrument Sans","Helvetica Neue",Arial,sans-serif;fill:#aaa69e}
+      .tag{font:600 11px ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;fill:#7fc28f;letter-spacing:.14em}
+      .out{font:500 12.5px ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;fill:#edeae4}
+      .fig{font:italic 400 15px "Source Serif 4",Georgia,"Times New Roman",serif;fill:#aaa69e}
+      .ln{stroke:#aaa69e;stroke-width:1.5;fill:none}.dash{stroke:#aaa69e;stroke-width:1.5;fill:none;stroke-dasharray:4 5}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="440"/>
+
+  <rect class="box" x="24" y="40" width="280" height="190"/>
+  <text class="num" x="42" y="70">01</text><text class="dir" x="72" y="70">firmware/</text>
+  <text class="verb" x="42" y="118">SEES</text>
+  <text class="say" x="42" y="148">An ESP32 camera above a normal board.</text>
+  <text class="say" x="42" y="167">About $10.</text>
+  <text class="say" x="42" y="196">No markers, no magnets, no special set.</text>
+
+  <rect class="box" x="340" y="40" width="280" height="190"/>
+  <text class="num" x="358" y="70">02</text><text class="dir" x="388" y="70">chessreader/</text>
+  <text class="verb" x="358" y="118">READS</text>
+  <text class="say" x="358" y="148">Compares the board before and after.</text>
+  <text class="say" x="358" y="167">Picks the one legal move that explains</text>
+  <text class="say" x="358" y="186">the change. Unsure? It asks you.</text>
+
+  <rect class="swap" x="656" y="40" width="280" height="190"/>
+  <text class="num" x="674" y="70">03</text><text class="dir" x="704" y="70">engines/</text>
+  <text class="verb" x="674" y="118">JUDGES</text>
+  <text class="say" x="674" y="148">Stockfish by default.</text>
+  <text class="say" x="674" y="167">Or any UCI program.</text>
+  <text class="say" x="674" y="186">Or a Python class you wrote.</text>
+  <text class="tag" x="674" y="214">PLUG YOURS IN HERE</text>
+
+  <path class="ln" d="M304 135H336" marker-end="url(#a)"/>
+  <path class="ln" d="M620 135H652" marker-end="url(#a)"/>
+
+  <path class="ln" d="M480 230V254H164V276" marker-end="url(#a)"/>
+  <path class="ln" d="M480 254V276" marker-end="url(#a)"/>
+  <path class="ln" d="M796 230V254H480"/>
+  <path class="dash" d="M480 254H796V276" marker-end="url(#a)"/>
+
+  <rect class="box" x="24" y="280" width="280" height="64"/>
+  <text class="out" x="42" y="306">PGN file</text><text class="say" x="42" y="327">every game, as it was played</text>
+  <rect class="box" x="340" y="280" width="280" height="64"/>
+  <text class="out" x="358" y="306">Board window</text><text class="say" x="358" y="327">evaluation, best move, top lines</text>
+  <rect class="opt" x="656" y="280" width="280" height="64"/>
+  <text class="out" x="674" y="306">Anything that listens</text><text class="say" x="674" y="327">each move over HTTP, e.g. to Pawnder</text>
+
+  <text class="fig" x="24" y="388">Fig. 3: the pipeline. The green dashed box is a socket: swap the engine without touching the rest.</text>
+  <text class="num" x="24" y="418" style="font-size:11px">JIH ET AL., 2026</text>
+</svg>

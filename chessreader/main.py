@@ -1,17 +1,19 @@
-"""Chess reader entry point.
+"""The command line: `python run.py <command>`.
 
-.\\.venv\\Scripts\\python run.py play          # play a game (default command)
-.\\.venv\\Scripts\\python run.py play --start  # auto-calibrate and start the game
-.\\.venv\\Scripts\\python run.py replay sessions\\<folder> --pgn game.pgn
-.\\.venv\\Scripts\\python run.py check         # network + camera settings, no windows
-.\\.venv\\Scripts\\python run.py calibrate     # calibrate (empty board or start position), then view
-.\\.venv\\Scripts\\python run.py view          # live raw + top-down view
-.\\.venv\\Scripts\\python run.py record        # save the live stream to a video file
+python run.py doctor                 # is this computer set up?
+python run.py play --start           # find the board and track a game (the default command)
+python run.py engine check           # does the engine in config.yaml plug in?
+python run.py engine analyse         # watch that engine judge a game, no camera needed
+python run.py ai check               # does the AI key work?
+python run.py replay sessions/<folder> --pgn game.pgn
+python run.py check | calibrate | view | record
+python run.py coach                  # only where a coach/ folder exists (Pawnder)
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import logging
 import sys
 import time
@@ -232,22 +234,66 @@ def cmd_play(settings: Settings, auto_start: bool = False) -> int:
         grabber.stop()
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Chess board reader")
-    parser.add_argument(
-        "command", nargs="?", default="play", choices=["play", "replay", "check", "calibrate", "view", "record"]
-    )
-    parser.add_argument("source", nargs="?", help="replay: a session folder or a video file")
-    parser.add_argument("--pgn", help="replay: ground-truth PGN to score against")
-    parser.add_argument("--llm", action="store_true", help="replay: allow tier 3 (costs API calls)")
-    parser.add_argument("--start", action="store_true", help="play: calibrate and start the game automatically")
-    parser.add_argument("--config", default=str(DEFAULT_CONFIG), help="Path to config.yaml")
-    args = parser.parse_args(argv)
+HAS_COACH = importlib.util.find_spec("coach") is not None  # Pawnder adds a coach/ folder next to this package
 
-    settings = load_settings(args.config)
+COMMANDS = {
+    "play": "watch the board and track a game (the default)",
+    "doctor": "check this computer is set up: packages, engine, camera",
+    "engine": "check that the engine in config.yaml plugs in, or watch it judge a game",
+    "ai": "check the AI key, or list the models it can use",
+    "replay": "re-read a recorded session and score it against a PGN",
+    "check": "camera network and settings, no windows",
+    "calibrate": "find the board again, then view",
+    "view": "live camera and top-down view",
+    "record": "save the live stream to a video file",
+}
+if HAS_COACH:
+    COMMANDS["coach"] = "run the coach: server, web page, e-paper screen"
+
+
+def build_parser() -> argparse.ArgumentParser:
+    common = argparse.ArgumentParser(add_help=False)
+    # SUPPRESS: a default here would overwrite a --config given before the command
+    common.add_argument("--config", default=argparse.SUPPRESS, help="path to config.yaml")
+    parser = argparse.ArgumentParser(
+        prog="python run.py", description="A camera that watches a real chess board", parents=[common]
+    )
+    sub = parser.add_subparsers(dest="command", metavar="command")
+    add = {
+        name: sub.add_parser(name, help=text, parents=[common]) for name, text in COMMANDS.items() if name != "coach"
+    }
+    if HAS_COACH:  # its options are parsed by coach/__main__.py
+        sub.add_parser("coach", help=COMMANDS["coach"], parents=[common], add_help=False)
+    add["play"].add_argument("--start", action="store_true", help="find the board and start the game automatically")
+    add["replay"].add_argument("source", help="a session folder or a video file")
+    add["replay"].add_argument("--pgn", help="ground-truth PGN to score against")
+    add["replay"].add_argument("--ai", "--llm", dest="ai", action="store_true", help="allow tier 3 (costs API calls)")
+    add["engine"].add_argument("action", nargs="?", default="check", choices=["check", "info", "analyse"])
+    add["engine"].add_argument(
+        "pgn", nargs="?", help="analyse: a game to judge (default: a bundled game with a blunder)"
+    )
+    add["engine"].add_argument("--time", type=float, default=0.3, help="seconds the engine gets per position")
+    add["ai"].add_argument("action", nargs="?", default="check", choices=["check", "models"])
+    return parser
+
+
+def run_setup_command(args: argparse.Namespace, settings: Settings) -> int:
+    """doctor, engine, ai: plain answers on the terminal, no log file."""
+    from . import doctor
+
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+    if args.command == "engine":
+        if args.action == "analyse":
+            return doctor.cmd_engine_analyse(settings, args.pgn, args.time)
+        return doctor.cmd_engine(settings, args.action, args.time)
+    if args.command == "ai":
+        return doctor.cmd_ai(settings, args.action)
+    return doctor.cmd_doctor(settings)
+
+
+def run_camera_command(args: argparse.Namespace, settings: Settings) -> int:
     log_file = setup_logging(settings)
     logger.info("Logging to %s", log_file)
-
     if args.command == "check":
         return cmd_check(settings)
     if args.command == "record":
@@ -255,13 +301,31 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "play":
         return cmd_play(settings, args.start)
     if args.command == "replay":
-        if not args.source:
-            parser.error("replay needs a session folder or video file")
         from .replay import run_replay
 
-        summary = run_replay(settings, Path(args.source), Path(args.pgn) if args.pgn else None, args.llm)
+        summary = run_replay(settings, Path(args.source), Path(args.pgn) if args.pgn else None, args.ai)
         return 0 if summary["wrong_accepts"] == 0 else 2
     return cmd_view(settings, force_calibrate=args.command == "calibrate")
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if not any(a in COMMANDS for a in argv) and not any(a in ("-h", "--help") for a in argv):
+        argv = ["play", *argv]  # `run.py --start` still means play
+    parser = build_parser()
+    args, rest = parser.parse_known_args(argv)
+    if rest and args.command != "coach":
+        parser.error(f"unrecognized arguments: {' '.join(rest)}")
+    config = getattr(args, "config", str(DEFAULT_CONFIG))
+
+    if args.command == "coach":
+        from coach.__main__ import main as coach_main
+
+        return coach_main(rest, config)
+    settings = load_settings(config)
+    if args.command in ("doctor", "engine", "ai"):
+        return run_setup_command(args, settings)
+    return run_camera_command(args, settings)
 
 
 if __name__ == "__main__":

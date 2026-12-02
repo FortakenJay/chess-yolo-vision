@@ -264,9 +264,9 @@ Each fix commit carries a tag, `ep-3` … `ep-10`, so an episode can be checked 
 
 ```bash
 git switch --detach ep-4^             # the code just before episode 4
-.venv/bin/python run.py replay sessions/20261017_095558
+python run.py replay sessions/20261017_095558
 git switch --detach ep-4              # the fix
-.venv/bin/python run.py replay sessions/20261017_095558
+python run.py replay sessions/20261017_095558
 git switch main
 ```
 

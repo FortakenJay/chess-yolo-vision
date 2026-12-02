@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include "esp_camera.h"
 #include <WiFi.h>
+#include <ESPmDNS.h>
 
 // ===========================
 // Select camera model in board_config.h
@@ -10,20 +11,24 @@
 // ===========================
 // WiFi mode
 // ===========================
-// eduroam (WPA2-Enterprise + client isolation) won't let your laptop reach the ESP32,
-// so by default the ESP32 makes its own hotspot. Connect your laptop to it and open
-// http://192.168.4.1
-// Set USE_AP_MODE to false to join a normal network instead (e.g. a 2.4 GHz phone hotspot).
+// Default: join the phone hotspot (wifi_config.h, gitignored; copy wifi_config.example.h).
+// The laptop stays online (for the AI that words the coach) and reaches this camera and the e-paper
+// display on the same network. The camera is then http://chesscam.local (or the IP printed below).
+// If the hotspot can't be joined within 20 s, the ESP32 falls back to its own open hotspot
+// "ChessCam" at http://192.168.4.1 (the old setup: the laptop has to join it and loses internet).
+#if __has_include("wifi_config.h")
+#include "wifi_config.h"
+#define USE_AP_MODE false
+#else
 #define USE_AP_MODE true
+const char *ssid = "";
+const char *password = "";
+#endif
 
 // Hotspot the ESP32 creates (AP mode). Password must be 8+ characters,
 // or NULL for an open network (no password).
 const char *ap_ssid = "ChessCam";
 const char *ap_password = NULL;
-
-// Network to join (station mode)
-const char *ssid = "1234";
-const char *password = "1234";
 
 void startCameraServer();
 void setupLedFlash();
@@ -121,24 +126,33 @@ void setup() {
   setupLedFlash();
 #endif
 
-#if USE_AP_MODE
-  WiFi.softAP(ap_ssid, ap_password);
-  WiFi.setSleep(false);
-  IPAddress ip = WiFi.softAPIP();
-  Serial.printf("Hotspot '%s' started (password '%s')\n", ap_ssid, ap_password ? ap_password : "none");
-#else
-  WiFi.begin(ssid, password);
-  WiFi.setSleep(false);
-
-  Serial.print("WiFi connecting");
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
+  IPAddress ip;
+  bool joined = false;
+  if (!USE_AP_MODE) {
+    WiFi.mode(WIFI_STA);
+    WiFi.begin(ssid, password);
+    WiFi.setSleep(false);
+    Serial.printf("Joining '%s'", ssid);
+    for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; i++) {
+      delay(500);
+      Serial.print(".");
+    }
+    Serial.println();
+    joined = WiFi.status() == WL_CONNECTED;
   }
-  Serial.println("");
-  Serial.println("WiFi connected");
-  IPAddress ip = WiFi.localIP();
-#endif
+  if (joined) {
+    ip = WiFi.localIP();
+    MDNS.begin("chesscam");  // http://chesscam.local
+    MDNS.addService("http", "tcp", 80);
+    Serial.printf("Joined '%s'; also reachable as chesscam.local\n", ssid);
+  } else {
+    if (!USE_AP_MODE) Serial.println("Couldn't join the hotspot; starting my own instead");
+    WiFi.mode(WIFI_AP);
+    WiFi.softAP(ap_ssid, ap_password);
+    WiFi.setSleep(false);
+    ip = WiFi.softAPIP();
+    Serial.printf("Hotspot '%s' started (password '%s')\n", ap_ssid, ap_password ? ap_password : "none");
+  }
 
   startCameraServer();
 

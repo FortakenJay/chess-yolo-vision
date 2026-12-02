@@ -114,9 +114,15 @@ class ConfirmTiers(BaseModel):
     vote_frames: int = 3
 
 
-class LlmSettings(BaseModel):
-    enabled: bool = False  # tier 3; needs ANTHROPIC_API_KEY in .env
-    model: str = "claude-sonnet-5-5"
+class AiSettings(BaseModel):
+    """Which AI to use (tier 3 here; a coach such as Pawnder uses it too). The key lives in .env, never here."""
+
+    provider: str = "auto"  # auto = whichever key is in .env; or gemini, groq, openrouter, openai, anthropic, ...
+    model: str = ""  # empty = the provider's default (ai/providers.py)
+    review_model: str = ""  # post-game review; empty = the provider's default
+    base_url: str = ""  # only for provider: custom
+    timeout_s: float = Field(20.0, gt=0)
+    check_unsure_moves: bool = False  # tier 3: show before/after photos to the AI when the camera is unsure
 
 
 class HealthSettings(BaseModel):
@@ -129,7 +135,10 @@ class HealthSettings(BaseModel):
 
 class EngineSettings(BaseModel):
     enabled: bool = True
-    path: str = ""
+    kind: Literal["stockfish", "uci", "python"] = "stockfish"  # which engine judges: see engines/
+    path: str = ""  # stockfish/uci: the program. Empty = find Stockfish
+    plugin: str = "engines.my_engine:MyEngine"  # python: module:Class
+    options: dict[str, str | int | bool] = Field(default_factory=dict)  # extra UCI options
     think_time_s: float = 0.5
     multipv: int = 3
     show_best_moves: bool = True  # false = training/review mode: hide best moves while playing
@@ -155,13 +164,24 @@ class PiecesSettings(BaseModel):
     use_for_promotion: bool = True
 
 
+class CoachSettings(BaseModel):
+    """Where to send each move the camera reads. A coach such as Pawnder listens there.
+
+    The coach's own settings (when it speaks, its memory) sit in the same `coach:` block of
+    config.yaml and are read by the coach itself, so this model ignores them.
+    """
+
+    url: str = ""  # e.g. http://localhost:8000; empty = moves are not sent anywhere
+    player: Literal["", "white", "black", "both"] = ""  # side to coach; empty = picked on the coach's page
+
+
 class Settings(BaseModel):
     camera: CameraSettings = Field(default_factory=CameraSettings)
     calibration: CalibrationSettings = Field(default_factory=CalibrationSettings)
     gate: GateSettings = Field(default_factory=GateSettings)
     reader: ReaderSettings = Field(default_factory=ReaderSettings)
     confirm: ConfirmTiers = Field(default_factory=ConfirmTiers)
-    llm: LlmSettings = Field(default_factory=LlmSettings)
+    ai: AiSettings = Field(default_factory=AiSettings)
     health: HealthSettings = Field(default_factory=HealthSettings)
     engine: EngineSettings = Field(default_factory=EngineSettings)
     openings: OpeningsSettings = Field(default_factory=OpeningsSettings)
@@ -170,6 +190,7 @@ class Settings(BaseModel):
     view: ViewSettings = Field(default_factory=ViewSettings)
     record: RecordSettings = Field(default_factory=RecordSettings)
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
+    coach: CoachSettings = Field(default_factory=CoachSettings)
 
 
 def load_settings(config_path: str | Path = DEFAULT_CONFIG) -> Settings:

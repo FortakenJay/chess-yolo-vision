@@ -1,0 +1,14 @@
+# What graphify leaves out of the code graph (same syntax as .gitignore).
+# The graph maps the Python code: fast, free, no AI needed to rebuild it.
+.agents/
+.claude/
+.cursor/
+.impeccable/
+.github/
+docs/
+firmware/
+models/
+*.md
+*.txt
+skills-lock.json
+*.html
