@@ -152,7 +152,7 @@ def run_replay(settings: Settings, path: Path, pgn_path: Path | None = None, use
         ply = len(board.move_stack)
         return truth[ply] if ply < len(truth) else None
 
-    llm = LlmJudge(settings.llm.model, True) if use_llm else None
+    llm = LlmJudge.from_settings(settings.ai) if use_llm else None
     session = GameSession(settings, cal, SessionHooks(ask_user=ask), llm)
     error = session.start_game(start_image)
     if error:

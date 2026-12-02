@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" role="img" aria-labelledby="t d">
+  <title id="t">The pipeline: camera, reader, engine, coach</title>
+  <desc id="d">A camera above the board sends frames to chessreader, which reads each move. The engine socket judges the move: Stockfish, or an engine you plug in. The coach decides whether to speak and an AI words the comment. Results go to the Board window, a web page, an e-paper screen and a PGN file.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#aaa69e"/></marker>
+    <style>
+      .bg{fill:#0d0d0d}.box{fill:#171717;stroke:#33322f;stroke-width:1.5}.swap{fill:#12261a;stroke:#2e7d42;stroke-width:2;stroke-dasharray:7 5}
+      .num{font:700 13px ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;fill:#77746e;letter-spacing:.12em}
+      .dir{font:500 13px ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;fill:#e8c9a0}
+      .verb{font:400 30px Anton,"Arial Narrow","Helvetica Neue",Impact,sans-serif;fill:#edeae4;letter-spacing:.03em}
+      .say{font:400 13.5px "Instrument Sans","Helvetica Neue",Arial,sans-serif;fill:#aaa69e}
+      .tag{font:600 11px ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;fill:#7fc28f;letter-spacing:.14em}
+      .out{font:500 12.5px ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;fill:#edeae4}
+      .fig{font:italic 400 15px "Source Serif 4",Georgia,"Times New Roman",serif;fill:#aaa69e}
+      .ln{stroke:#aaa69e;stroke-width:1.5;fill:none}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="470"/>
+
+  <!-- 1 camera -->
+  <rect class="box" x="24" y="56" width="200" height="190"/>
+  <text class="num" x="42" y="86">01</text><text class="dir" x="72" y="86">firmware/</text>
+  <text class="verb" x="42" y="134">SEES</text>
+  <text class="say" x="42" y="164">An ESP32 camera</text>
+  <text class="say" x="42" y="183">above a normal board.</text>
+  <text class="say" x="42" y="212">No markers, no magnets.</text>
+
+  <!-- 2 chessreader -->
+  <rect class="box" x="256" y="56" width="200" height="190"/>
+  <text class="num" x="274" y="86">02</text><text class="dir" x="304" y="86">chessreader/</text>
+  <text class="verb" x="274" y="134">READS</text>
+  <text class="say" x="274" y="164">Compares before and after.</text>
+  <text class="say" x="274" y="183">Picks the one legal move</text>
+  <text class="say" x="274" y="202">that explains the change.</text>
+
+  <!-- 3 engines (swappable) -->
+  <rect class="swap" x="488" y="56" width="200" height="190"/>
+  <text class="num" x="506" y="86">03</text><text class="dir" x="536" y="86">engines/</text>
+  <text class="verb" x="506" y="134">JUDGES</text>
+  <text class="say" x="506" y="164">Stockfish by default.</text>
+  <text class="say" x="506" y="183">Or any UCI program.</text>
+  <text class="say" x="506" y="202">Or a Python class you wrote.</text>
+  <text class="tag" x="506" y="230">PLUG YOURS IN HERE</text>
+
+  <!-- 4 coach + ai (swappable words) -->
+  <rect class="box" x="720" y="56" width="216" height="190"/>
+  <text class="num" x="738" y="86">04</text><text class="dir" x="768" y="86">coach/</text>
+  <text class="verb" x="738" y="134">EXPLAINS</text>
+  <text class="say" x="738" y="164">Quiet on normal moves.</text>
+  <text class="say" x="738" y="183">Speaks on a blunder or threat.</text>
+  <rect class="swap" x="738" y="198" width="180" height="36"/>
+  <text class="dir" x="750" y="221">ai/</text><text class="say" x="780" y="221">Gemini, or any key</text>
+
+  <!-- arrows between stages -->
+  <path class="ln" d="M224 151H252" marker-end="url(#a)"/>
+  <path class="ln" d="M456 151H484" marker-end="url(#a)"/>
+  <path class="ln" d="M688 151H716" marker-end="url(#a)"/>
+      
+  <!-- outputs -->
+  <path class="ln" d="M356 246V292" marker-end="url(#a)"/>
+  <path class="ln" d="M828 246V270H480V292" marker-end="url(#a)"/>
+  <path class="ln" d="M828 270H828V292" marker-end="url(#a)"/>
+  <path class="ln" d="M828 270H654V292" marker-end="url(#a)"/>
+  <path class="ln" d="M356 270H132V292" marker-end="url(#a)"/>
+
+  <rect class="box" x="40" y="296" width="184" height="64"/>
+  <text class="out" x="56" y="322">PGN file</text><text class="say" x="56" y="343">every game, as played</text>
+  <rect class="box" x="248" y="296" width="184" height="64"/>
+  <text class="out" x="264" y="322">Board window</text><text class="say" x="264" y="343">eval, best move, lines</text>
+  <rect class="box" x="456" y="296" width="140" height="64"/>
+  <text class="out" x="472" y="322">Web page</text><text class="say" x="472" y="343">feed and voice</text>
+  <rect class="box" x="620" y="296" width="140" height="64"/>
+  <text class="out" x="636" y="322">E-paper screen</text><text class="say" x="636" y="343">beside the board</text>
+  <rect class="box" x="784" y="296" width="152" height="64"/>
+  <text class="out" x="800" y="322">Memory</text><text class="say" x="800" y="343">recurring mistakes</text>
+
+  <text class="fig" x="24" y="408">Fig. 4: the pipeline. Dashed boxes are sockets: swap the engine or the AI without touching the rest.</text>
+  <text class="num" x="24" y="440" style="font-size:11px">JIH ET AL., 2026</text>
+</svg>

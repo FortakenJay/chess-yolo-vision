@@ -87,3 +87,22 @@ def test_keys_act_on_the_new_game_after_a_reset(game, fake_windows):
     live.run()
     assert live.session is not first
     assert live.session.message == "OK, using the board as it is now."
+
+
+def test_promotion_is_a_queen_when_the_piece_model_cannot_load(monkeypatch, caplog):
+    """YOLO is an optional install: without it the game must go on, not crash at the first promotion."""
+    import chess
+    import numpy as np
+
+    from chessreader import play, reader
+    from chessreader.settings import Settings
+
+    def missing(*args, **kwargs):
+        raise ImportError("No module named 'ultralytics'")
+
+    monkeypatch.setattr(reader, "PieceDetector", missing)
+    choose = play.make_promotion_chooser(Settings(), [None])
+    frame = np.zeros((8, 8, 3), np.uint8)
+    assert choose(frame, None, chess.E8, True) is None
+    assert choose(frame, None, chess.E8, True) is None
+    assert caplog.text.count("promotions will be queens") == 1

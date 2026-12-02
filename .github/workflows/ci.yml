@@ -1,0 +1,80 @@
+# Every push and pull request: lint, types, tests on three systems, and the engine contract.
+# If you forked this to plug in your own engine, the "engine" job is the one to watch.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint and types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
+
+  test:
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.12" }
+          - { os: ubuntu-latest, python: "3.13" }
+          - { os: macos-latest, python: "3.13" }
+          - { os: windows-latest, python: "3.13" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      # OpenCV needs libGL on Linux. Stockfish lets the coach tests run; without it they skip.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0 stockfish
+      - if: runner.os == 'macOS'
+        run: brew install stockfish
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest -q
+
+  engine:
+    name: Engine contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0 stockfish
+      - run: python -m pip install -e .
+      - name: The engine config.yaml asks for
+        run: python run.py engine check
+      - name: The example engine (Woodpusher)
+        run: |
+          printf 'engine:\n  kind: python\n  plugin: engines.example_engine:ExampleEngine\n' > /tmp/example.yaml
+          python run.py engine check --config /tmp/example.yaml
+      - name: Your engine (engines/my_engine.py)
+        run: |
+          printf 'engine:\n  kind: python\n  plugin: engines.my_engine:MyEngine\n' > /tmp/mine.yaml
+          python run.py engine check --config /tmp/mine.yaml

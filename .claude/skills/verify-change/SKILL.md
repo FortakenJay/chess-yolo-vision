@@ -1,0 +1,58 @@
+---
+name: verify-change
+description: The checks that must pass before a change to this repo is called done: tests, lint, types, the engine contract, and for anything touching the camera code a replay of recorded sessions with zero wrong accepts. Use before committing, when asked "does it still work", and after any refactor.
+---
+
+# Verify a change
+
+Run from the project root with the venv active (`source .venv/bin/activate`).
+
+## Always
+
+```bash
+python -m pytest -q
+ruff check . && ruff format --check .
+mypy
+python run.py engine check
+```
+
+All four pass on `main`. Coach tests that need Stockfish skip when it is not installed; say so in the
+report if they skipped.
+
+## If you touched `chessreader/` (the camera half)
+
+Unit tests use synthetic scenes. Recorded games are the real test, and the bar is **0 wrong frames,
+0 wrong accepts**.
+
+```bash
+python tools/eval_sessions.py              # every recorded game with a truth timeline; exits 1 on any wrong frame
+python run.py replay sessions/<folder> --pgn tests/data/test_game.pgn
+```
+
+For a change that must not alter behaviour, replay every session on the old and the new code and
+diff the output: it must be byte-identical. `sessions/` is git-ignored, so this runs only where
+games were recorded. If there are no sessions on this machine, say that plainly instead of
+claiming the replay passed.
+
+## If you touched `coach/`, `engines/` or `ai/`
+
+```bash
+python run.py coach --replay coach/data/demo3_queens_gambit.pgn --player black --interval 1
+```
+
+Open http://localhost:8000. Expect a blunder comment on `14... Qc7` naming the knight fork. Check
+the header names the engine and the AI you expect.
+
+## If you touched the web page or the e-paper layout
+
+Look at it. `GET /display.png` is the e-paper image. Check the page at 1440 px and at 390 px wide.
+Then use the `pawnder-ui` skill's checklist.
+
+## Rules
+
+- Start servers in a terminal tab or the preview pane. A server started with `&` from a shell
+  command keeps the shell busy.
+- Never weaken a test to make it pass. A fix for something seen live comes with a test that fails
+  on the code before it.
+- Docs change in the same commit as the behaviour: `docs/humans/` for people, `docs/llm/` for agents.
+- After adding or moving files, refresh the graph: `graphify update .`

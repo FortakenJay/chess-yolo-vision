@@ -14,6 +14,7 @@ import numpy as np
 from dotenv import load_dotenv
 
 from .calibration import Calibration, CalibrationError, auto_calibrate, run_calibration
+from .coach_bridge import CoachBridge
 from .confirm import LlmJudge
 from .display import (
     GREEN,
@@ -31,7 +32,7 @@ from .display import (
     put_text,
     square_px,
 )
-from .engine import Analysis, EngineWorker, find_stockfish
+from .engine import Analysis, EngineWorker
 from .geometry import BoardCamera
 from .health import compare_occupancy
 from .openings import book_for
@@ -53,14 +54,26 @@ SETUP_MESSAGE = "Set up the starting position, then press S."
 def make_promotion_chooser(settings: Settings, session_ref: list):
     """Look at the promotion square with the YOLO model; None means 'use a queen'."""
     detector: list[PieceDetector] = []  # loaded on the first promotion (YOLO is slow to import)
+    unavailable: list[bool] = []  # set once if it can't be loaded, so the warning shows once
 
     def choose(frame: np.ndarray, cam: BoardCamera, square: int, color: bool) -> int | None:
         if not settings.pieces.use_for_promotion:
             return None
+        if unavailable:
+            return None
         if not detector:
-            from .reader import PieceDetector
+            try:
+                from .reader import PieceDetector
 
-            detector.append(PieceDetector(resolve_path(settings.pieces.weights), settings.pieces.conf))
+                detector.append(PieceDetector(resolve_path(settings.pieces.weights), settings.pieces.conf))
+            except Exception as exc:  # ultralytics is an optional install; the weights may be missing
+                unavailable.append(True)
+                logger.warning(
+                    "Can't load the piece model (%s): promotions will be queens. Fix one with Z then T, "
+                    'or install it: pip install -e ".[yolo]"',
+                    exc,
+                )
+                return None
         session: GameSession = session_ref[0]
         sq_px = session.cal.square_px
         best: tuple[float, int] | None = None
@@ -89,30 +102,18 @@ def make_promotion_chooser(settings: Settings, session_ref: list):
 
 
 class Services:
-    """Stockfish analysis (optional); results are shown in the Board window."""
+    """The engine's analysis (shown in the Board window) and the bridge to the coach. Both optional."""
 
     def __init__(self, settings: Settings) -> None:
-        self.engine = None
-        e = settings.engine
-        if not e.enabled:
-            return
-        path = find_stockfish(e.path)
-        if path is None:
-            logger.warning(
-                "Stockfish not found (engine.path is %r, none on PATH either); analysis off. "
-                "Install it (macOS: brew install stockfish) or set engine.path",
-                e.path,
-            )
-            return
-        try:
-            self.engine = EngineWorker(path, e.think_time_s, e.multipv).start()
-        except FileNotFoundError as exc:
-            logger.warning("%s; analysis off", exc)
+        self.engine = EngineWorker(settings.engine).start() if settings.engine.enabled else None
+        self.coach = CoachBridge(settings.coach.url, settings.coach.player) if settings.coach.url else None
 
     def hooks(self, session_ref: list, settings: Settings) -> SessionHooks:
         hooks = SessionHooks(choose_promotion=make_promotion_chooser(settings, session_ref))
         if self.engine:
             hooks.analyse = self.engine.submit
+        if self.coach:
+            self.coach.attach(hooks)
         return hooks
 
     def close(self) -> None:
@@ -334,7 +335,7 @@ class LiveGame:
         self.auto_start = auto_start
         self.services = Services(settings)
         book_for(settings.openings)  # load the book now, not on the first move
-        self.llm = LlmJudge(settings.llm.model, settings.llm.enabled) if settings.llm.enabled else None
+        self.llm = LlmJudge.from_settings(settings.ai) if settings.ai.check_unsure_moves else None
         self.sessions_root = resolve_path(settings.storage.sessions_dir)
         self.frame = first
         self.cache: dict = {}

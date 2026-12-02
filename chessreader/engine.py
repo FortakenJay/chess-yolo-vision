@@ -1,22 +1,26 @@
-"""Stockfish analysis in a background thread so it never blocks the vision loop.
+"""Engine analysis in a background thread so it never blocks the vision loop.
 
 Only the newest position is analysed: if moves arrive faster than the engine finishes,
-older positions are skipped. Results go to every registered listener.
+older positions are skipped. Results go to every registered listener. The engine itself is
+whatever config.yaml names (Stockfish, another UCI program, or a Python class): see engines/.
 """
 
 from __future__ import annotations
 
 import logging
-import shutil
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import chess
-import chess.engine
+
+from engines import Engine, EngineError, Line, find_stockfish, load_engine
+
+from .settings import EngineSettings
 
 logger = logging.getLogger(__name__)
+
+__all__ = ["Analysis", "EngineWorker", "find_stockfish"]
 
 
 @dataclass
@@ -28,23 +32,19 @@ class Analysis:
     pv: list[str] = field(default_factory=list)  # SAN
     wdl: tuple[int, int, int] | None = None  # White win/draw/loss per mille
     depth: int | None = None
-    lines: list[tuple[str, str]] = field(default_factory=list)  # (eval text, SAN line) for each multipv
+    lines: list[tuple[str, str]] = field(default_factory=list)  # (eval text, SAN line) for each line
 
     @property
     def eval_text(self) -> str:
-        if self.mate is not None:
-            return f"M{self.mate}" if self.mate > 0 else f"-M{-self.mate}"
-        if self.eval_cp is None:
-            return "?"
-        return f"{self.eval_cp / 100:+.2f}"
+        return _score_text(self.eval_cp, self.mate)
 
 
-def _score_text(score: chess.engine.PovScore) -> str:
-    white = score.white()
-    mate = white.mate()
+def _score_text(cp: int | None, mate: int | None) -> str:
     if mate is not None:
         return f"M{mate}" if mate > 0 else f"-M{-mate}"
-    return f"{white.score(mate_score=0) / 100:+.2f}"  # not a mate here, so this is the centipawn score
+    if cp is None:
+        return "?"
+    return f"{cp / 100:+.2f}"
 
 
 def _san_line(board: chess.Board, moves: list[chess.Move]) -> list[str]:
@@ -58,53 +58,40 @@ def _san_line(board: chess.Board, moves: list[chess.Move]) -> list[str]:
     return out
 
 
-# where Stockfish usually ends up: Homebrew (Apple silicon, Intel), Linux packages, this project
-_COMMON_PATHS = (
-    "/opt/homebrew/bin/stockfish",
-    "/usr/local/bin/stockfish",
-    "/usr/games/stockfish",
-    "/usr/bin/stockfish",
-)
-
-
-def find_stockfish(configured: str | Path | None) -> str | None:
-    """The configured Stockfish if it exists, else one on PATH or in a usual place.
-
-    config.yaml may hold a path from another computer (a Windows .exe on a Mac); falling back
-    keeps analysis working without editing it.
-    """
-    if configured and Path(configured).exists():
-        return str(configured)
-    from .settings import PROJECT_DIR
-
-    candidates = [shutil.which("stockfish")]
-    candidates += _COMMON_PATHS
-    candidates += sorted(str(p) for p in (PROJECT_DIR / "engines").glob("stockfish*") if p.is_file())
-    for candidate in candidates:
-        if candidate and Path(candidate).exists():
-            if configured:
-                logger.info("Stockfish not at %s; using %s", configured, candidate)
-            return candidate
-    return None
+def to_analysis(board: chess.Board, lines: list[Line]) -> Analysis:
+    """What the Board window shows, from the engine's lines (best first)."""
+    top = lines[0]
+    pv = _san_line(board, top.pv)
+    return Analysis(
+        fen=board.fen(),
+        eval_cp=None if top.mate is not None else top.cp,
+        mate=top.mate,
+        best_move=pv[0] if pv else None,
+        pv=pv,
+        wdl=top.wdl,
+        depth=top.depth,
+        lines=[(_score_text(ln.cp, ln.mate), " ".join(_san_line(board, ln.pv[:6]))) for ln in lines],
+    )
 
 
 class EngineWorker:
-    def __init__(self, path: str | Path, think_time_s: float = 0.5, multipv: int = 3, threads: int = 2) -> None:
-        self.path = str(path)
-        self.limit = chess.engine.Limit(time=think_time_s)
-        self.multipv = multipv
-        self.threads = threads
+    def __init__(self, settings: EngineSettings, factory: Callable[[], Engine] | None = None) -> None:
+        self.think_time_s = settings.think_time_s
+        self.multipv = settings.multipv
+        # built on the worker thread: starting a program or importing a plugin must not stall the windows
+        self._factory = factory or (
+            lambda: load_engine(settings.kind, settings.path, settings.plugin, dict(settings.options))
+        )
         self.listeners: list[Callable[[Analysis], None]] = []
         self.latest: Analysis | None = None
+        self.name: str | None = None  # set once the engine has started
         self._pending: chess.Board | None = None
         self._cond = threading.Condition()
         self._stop = False
         self._thread: threading.Thread | None = None
 
     def start(self) -> EngineWorker:
-        if not Path(self.path).exists():
-            raise FileNotFoundError(f"Stockfish not found at {self.path}")
-        self._thread = threading.Thread(target=self._run, name="Stockfish", daemon=True)
+        self._thread = threading.Thread(target=self._run, name="Engine", daemon=True)
         self._thread.start()
         return self
 
@@ -122,16 +109,12 @@ class EngineWorker:
 
     def _run(self) -> None:
         try:
-            engine = chess.engine.SimpleEngine.popen_uci(self.path)
-        except Exception as exc:
-            logger.error("Couldn't start Stockfish (%s): %s", self.path, exc)
+            engine = self._factory()
+        except EngineError as exc:
+            logger.warning("%s; analysis off", exc)
             return
+        self.name = engine.name
         try:
-            options = {"Threads": self.threads}
-            if "UCI_ShowWDL" in engine.options:
-                options["UCI_ShowWDL"] = True
-            engine.configure(options)
-            logger.info("Stockfish ready: %s", engine.id.get("name", self.path))
             while True:
                 with self._cond:
                     while self._pending is None and not self._stop:
@@ -142,11 +125,14 @@ class EngineWorker:
                 if board.is_game_over():
                     continue
                 try:
-                    infos = engine.analyse(board, self.limit, multipv=self.multipv)
-                except chess.engine.EngineError as exc:
-                    logger.warning("Stockfish error: %s", exc)
+                    lines = engine.analyse(board, self.think_time_s, self.multipv)
+                except Exception as exc:  # a plugin under development may raise anything
+                    logger.warning("%s failed on %s: %s", engine.name, board.fen(), exc)
                     continue
-                result = self._to_analysis(board, infos)
+                if not lines:
+                    logger.warning("%s returned no lines for %s", engine.name, board.fen())
+                    continue
+                result = to_analysis(board, lines)
                 self.latest = result
                 for listener in self.listeners:
                     try:
@@ -154,30 +140,4 @@ class EngineWorker:
                     except Exception:
                         logger.exception("Analysis listener failed")
         finally:
-            engine.quit()
-
-    @staticmethod
-    def _to_analysis(board: chess.Board, infos: list[chess.engine.InfoDict]) -> Analysis:
-        top = infos[0]
-        score = top.get("score")
-        white = score.white() if score else None
-        pv = _san_line(board, top.get("pv", []))
-        wdl = None
-        if top.get("wdl") is not None:
-            w = top["wdl"].white()
-            wdl = (w.wins, w.draws, w.losses)
-        lines = [
-            (_score_text(i["score"]), " ".join(_san_line(board, i.get("pv", [])[:6])))
-            for i in infos
-            if i.get("score") is not None
-        ]
-        return Analysis(
-            fen=board.fen(),
-            eval_cp=None if white is None or white.is_mate() else white.score(),
-            mate=white.mate() if white is not None and white.is_mate() else None,
-            best_move=pv[0] if pv else None,
-            pv=pv,
-            wdl=wdl,
-            depth=top.get("depth"),
-            lines=lines,
-        )
+            engine.close()

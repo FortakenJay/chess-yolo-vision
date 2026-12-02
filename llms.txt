@@ -1,0 +1,24 @@
+# Chess YOLO Vision
+
+> A camera that watches a real chess board, a swappable engine that judges each move, and a coach that speaks up when it matters.
+
+## For agents
+
+Read in order:
+
+- [docs/llm/INDEX.md](docs/llm/INDEX.md)
+- [docs/llm/SYSTEM.md](docs/llm/SYSTEM.md)
+- [docs/llm/FILEMAP.md](docs/llm/FILEMAP.md)
+- [docs/llm/DECISIONS.md](docs/llm/DECISIONS.md)
+
+Then the matching domain file under `docs/llm/_*.md`. Project skills live in `.claude/skills/`.
+The code graph is in `graphify-out/` (`GRAPH_REPORT.md`, `graph.json`).
+
+If docs and code disagree, the code wins; fix the doc in the same change.
+
+## For humans
+
+Start at [docs/Home.md](docs/Home.md). The two manuals most people want:
+
+- [docs/humans/Plug-in-your-engine.md](docs/humans/Plug-in-your-engine.md)
+- [docs/humans/Setup.md](docs/humans/Setup.md)

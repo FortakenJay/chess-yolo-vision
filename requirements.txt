@@ -1,10 +1,13 @@
+# Everything needed to run: the camera, the coach and the YOLO promotion check.
+# Developer tools (tests, lint): pip install -e ".[dev]"
 numpy
 opencv-python
 pydantic
 PyYAML
-python-chess
+chess
 python-dotenv
 requests
+fastapi
+uvicorn
+pillow
 ultralytics>=8.4.0
-anthropic
-pytest

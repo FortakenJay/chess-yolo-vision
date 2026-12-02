@@ -1,11 +1,11 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "chessreader"
-version = "0.9.0"
-description = "Reads a game played on a real chess board through an ESP32 camera, with Stockfish analysis and PGN export"
+version = "0.10.0"
+description = "A camera that watches a real chess board, a swappable engine that judges the moves, and an AI coach that explains them"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -16,14 +16,21 @@ dependencies = [
     "chess>=1.10",
     "python-dotenv>=1",
     "requests>=2.31",
-    "ultralytics>=8.4",  # YOLO, only for telling what a pawn promoted to
-    "anthropic>=0.40",   # optional tier-3 vision check, off by default
+    "fastapi>=0.115",    # coach server
+    "uvicorn>=0.30",
+    "pillow>=10.1",      # e-paper screen rendering
 ]
+license = "MIT"
+authors = [{ name = "Jih et al." }]
 
 [project.optional-dependencies]
+yolo = [
+    "ultralytics>=8.4",  # only for telling what a pawn promoted to; without it promotions are queens
+]
 dev = [
+    "httpx>=0.27",       # FastAPI's test client
     "pytest>=8",
-    "ruff>=0.15",
+    "ruff>=0.17,<0.18",  # pinned to a minor: the formatter also formats code blocks in the docs
     "mypy>=1.10",
     "types-PyYAML",
     "types-requests",
@@ -36,10 +43,11 @@ dev = [
 chessreader = "chessreader.main:main"
 
 [tool.setuptools]
-packages = ["chessreader"]
+packages = ["chessreader", "coach", "engines", "ai"]
 
 [tool.setuptools.package-data]
 chessreader = ["data/*.tsv"]
+coach = ["static/*.html", "data/*.pgn"]
 
 # ------------------------------------------------------------------ ruff: lint + format
 
@@ -68,7 +76,7 @@ ignore = [
                           # …) are explained in a comment where used. Candidates for settings are tracked in docs
     "PLR0913", "PLR0917", # many arguments: drawing helpers mirror OpenCV, and the vision classes take each tuning
                           # knob explicitly so tests can set one without building a whole settings model
-    "PLC0415",            # imports inside functions: keep ultralytics/anthropic/YOLO off the startup path
+    "PLC0415",            # imports inside functions: keep ultralytics, uvicorn and the coach off the startup path
     "RUF001", "RUF002", "RUF003",  # ×, –, ° in strings and comments are intended
     "RUF046",             # int(round(x)): explicit for numpy scalars headed into OpenCV, which wants Python ints
 ]
@@ -89,7 +97,7 @@ max-returns = 8
 [tool.mypy]
 python_version = "3.12"
 plugins = ["pydantic.mypy"]  # understands Field(default, gt=...) and model defaults
-packages = ["chessreader"]
+packages = ["chessreader", "coach", "engines", "ai"]
 ignore_missing_imports = true
 check_untyped_defs = true
 warn_unused_ignores = true

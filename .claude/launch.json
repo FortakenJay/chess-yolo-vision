@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "coach-demo",
+      "runtimeExecutable": ".venv/bin/python",
+      "runtimeArgs": ["run.py", "coach", "--replay", "coach/data/demo2_sicilian.pgn", "--player", "black", "--interval", "2"],
+      "port": 8000
+    }
+  ]
+}

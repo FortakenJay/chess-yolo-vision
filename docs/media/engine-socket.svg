@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" width="960" height="500" role="img" aria-labelledby="t d">
+  <title id="t">Three ways to plug in an engine</title>
+  <desc id="d">Route A: you have an evaluation function, edit one function in engines/my_engine.py. Route B: you have your own search, write one analyse method. Route C: your engine is a UCI program, set its path in config.yaml. All three meet one contract: a board and a time budget in, lines out. The camera's Board window and the coach both read from that socket.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#aaa69e"/></marker>
+    <style>
+      .bg{fill:#0d0d0d}.box{fill:#171717;stroke:#33322f;stroke-width:1.5}.sock{fill:#12261a;stroke:#2e7d42;stroke-width:2}
+      .num{font:700 12px ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;fill:#77746e;letter-spacing:.12em}
+      .code{font:500 13px ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;fill:#e8c9a0}
+      .codeg{font:500 13px ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;fill:#7fc28f}
+      .head{font:400 24px Anton,"Arial Narrow","Helvetica Neue",Impact,sans-serif;fill:#edeae4;letter-spacing:.03em}
+      .say{font:400 13.5px "Instrument Sans","Helvetica Neue",Arial,sans-serif;fill:#aaa69e}
+      .fig{font:italic 400 15px "Source Serif 4",Georgia,"Times New Roman",serif;fill:#aaa69e}
+      .ln{stroke:#aaa69e;stroke-width:1.5;fill:none}
+    </style>
+  </defs>
+  <rect class="bg" width="960" height="500"/>
+
+  <!-- routes -->
+  <rect class="box" x="24" y="28" width="344" height="116"/>
+  <text class="num" x="42" y="54">ROUTE A · ONE FUNCTION</text>
+  <text class="head" x="42" y="86">I HAVE AN EVALUATION</text>
+  <text class="code" x="42" y="112">def evaluate(self, board) -> int</text>
+  <text class="say" x="42" y="132">The search is lent to you.</text>
+
+  <rect class="box" x="24" y="160" width="344" height="116"/>
+  <text class="num" x="42" y="186">ROUTE B · ONE METHOD</text>
+  <text class="head" x="42" y="218">I HAVE MY OWN SEARCH</text>
+  <text class="code" x="42" y="244">def analyse(self, board, time_s, lines)</text>
+  <text class="say" x="42" y="264">Return your best lines.</text>
+
+  <rect class="box" x="24" y="292" width="344" height="116"/>
+  <text class="num" x="42" y="318">ROUTE C · NO PYTHON</text>
+  <text class="head" x="42" y="350">MY ENGINE IS A PROGRAM</text>
+  <text class="code" x="42" y="376">kind: uci   path: engines/bin/mine</text>
+  <text class="say" x="42" y="396">C++, Rust, Java: anything that answers "uci".</text>
+
+  <!-- arrows into socket -->
+  <path class="ln" d="M368 86H394V218H416" marker-end="url(#a)"/>
+  <path class="ln" d="M368 218H416" marker-end="url(#a)"/>
+  <path class="ln" d="M368 350H394V218"/>
+
+  <!-- the socket -->
+  <rect class="sock" x="420" y="106" width="274" height="224"/>
+  <text class="num" x="438" y="132" style="fill:#7fc28f">THE SOCKET</text>
+  <text class="head" x="438" y="166">ONE CONTRACT</text>
+  <text class="code" x="438" y="190">engines/base.py</text>
+  <text class="codeg" x="438" y="224">board, time_s, lines</text>
+  <text class="say" x="438" y="243">in</text>
+  <text class="codeg" x="438" y="270">[Line(pv, cp | mate), ...]</text>
+  <text class="say" x="438" y="289">out: best first, scored for White</text>
+  <text class="code" x="438" y="316" style="font-size:12px">python run.py engine check</text>
+
+  <!-- consumers -->
+  <path class="ln" d="M694 178H738" marker-end="url(#a)"/>
+  <path class="ln" d="M694 266H738" marker-end="url(#a)"/>
+  <rect class="box" x="742" y="140" width="194" height="76"/>
+  <text class="num" x="756" y="164" style="letter-spacing:.02em">chessreader/engine.py</text>
+  <text class="say" x="756" y="186">Board window: eval bar,</text>
+  <text class="say" x="756" y="204">best move, top lines</text>
+  <rect class="box" x="742" y="228" width="194" height="76"/>
+  <text class="num" x="756" y="252" style="letter-spacing:.02em">coach/judge.py</text>
+  <text class="say" x="756" y="274">Coach: was that a blunder?</text>
+  <text class="say" x="756" y="292">What does it allow?</text>
+
+  <text class="fig" x="24" y="446">Fig. 5: three ways in, one socket. The camera and the coach never know which engine answered.</text>
+  <text class="num" x="24" y="476" style="font-size:11px">JIH ET AL., 2026</text>
+</svg>
