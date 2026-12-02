@@ -1,10 +1,10 @@
 # Configuration
 
 All settings are in [config.yaml](../../config.yaml), with a comment on each line. Relative paths are
-relative to the project folder. Use another file with `--config <file>`. Secrets (your AI key) are
-not settings: they live in `.env` ([Pick your AI](Pick-your-AI.md)).
+relative to the project folder. Use another file with `--config <file>`. Secrets (an AI key, if you
+use the optional tier 3) are not settings: they live in `.env`.
 
-The three blocks you are most likely to change come first.
+The block you are most likely to change comes first.
 
 ## engine — who judges
 
@@ -19,37 +19,37 @@ The three blocks you are most likely to change come first.
 | `multipv` | `3` | Lines asked for (2 are shown). An engine that returns one line is fine |
 | `show_best_moves` | `true` | `false` = training/review mode: hide best move and lines until the game ends |
 
-Manual: [Plug in your engine](Plug-in-your-engine.md). Check it with `python run.py engine check`.
+Manual: [Plug in your engine](Plug-in-your-engine.md). Check it with `python run.py engine check`,
+watch it with `python run.py engine analyse`.
 
-## ai — who words the coach's comments
+## coach — an optional listener
 
 | Key | Default | Meaning |
 |---|---|---|
-| `provider` | `auto` | `auto` uses whichever key is in `.env`. Or name one: `gemini`, `groq`, `openrouter`, `openai`, `anthropic`, `nebius`, `ollama`, `custom`. `off` = template sentences only |
+| `url` | `''` | When set (e.g. `http://localhost:8000`), every accepted move is posted there as a FEN. [Pawnder](https://github.com/FortakenJay/pawnder)'s coach listens on it. Empty: nothing is sent |
+| `player` | `''` | Side that coach should coach: `white`, `black` or `both`. Empty: picked on its page |
+
+## ai — optional tie-break for unsure moves (tier 3)
+
+Off by default. When the camera can't decide between two or three moves, it can show the before and
+after photos to an AI before asking you. The AI may only answer with a move from the list.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `check_unsure_moves` | `false` | Turn tier 3 on. Needs a key in `.env` and a model that reads images; costs one request per unsure move |
+| `provider` | `auto` | `auto` uses whichever key is in `.env`. Or name one: `gemini`, `groq`, `openrouter`, `openai`, `anthropic`, `nebius`, `ollama`, `custom` |
 | `model` | `''` | Empty: the provider's default from `ai/providers.py`. `python run.py ai models` lists what your key can use |
-| `review_model` | `''` | Model for the post-game review; empty = the provider's default |
 | `base_url` | `''` | Only for `provider: custom`: any server that speaks the OpenAI chat API |
-| `timeout_s` | `20` | Seconds to wait for an answer before the template is used |
-| `check_unsure_moves` | `false` | Tier 3: when the camera is unsure, show before/after photos to the AI before asking you. Needs a model that reads images; costs one request per unsure move |
+| `timeout_s` | `20` | Seconds to wait before giving up and asking you |
 
-Manual: [Pick your AI](Pick-your-AI.md). Check it with `python run.py ai check`.
-
-## coach
-
-| Key | Default | Meaning |
-|---|---|---|
-| `url` | `http://localhost:8000` | Where the camera sends each move. Empty: no coach |
-| `player` | `''` | Side to coach: `white`, `black` or `both`. Empty: pick it on the coach's web page |
-| `mistake_cp` | `150` | Speak when a move loses at least this many centipawns. 300 or more is called a blunder |
-| `threat_cp` | `250` | Warn when the opponent threatens to win at least this much |
-| `think_time_s` | `0.4` | Engine time per position for the coach |
-| `db` | `coach.db` | The coach's memory of past games (SQLite). Delete the file to forget |
+The free way to get a key: [aistudio.google.com/apikey](https://aistudio.google.com/apikey), then copy
+`.env.example` to `.env` and paste it after `GEMINI_API_KEY=`. Test with `python run.py ai check`.
 
 ## camera
 
 | Key | Default | Meaning |
 |---|---|---|
-| `host` | `chesscam.local` | The camera on the phone hotspot (or the IP it prints on the Serial Monitor). `192.168.4.1` when it fell back to its own `ChessCam` hotspot |
+| `host` | `192.168.4.1` | The camera on its own `ChessCam` hotspot. If it joined your Wi-Fi instead: `chesscam.local`, or the IP it prints on the Serial Monitor |
 | `http_port` | `80` | `/capture`, `/control`, `/status` |
 | `stream_port` | `81` | `/stream` |
 | `source` | `capture` | `capture` polls snapshots (works with a browser open on the camera); `stream` reads the MJPEG stream (one viewer only) |

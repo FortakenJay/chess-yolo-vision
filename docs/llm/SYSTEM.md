@@ -22,36 +22,32 @@ Break one of these and the product is wrong even if every test passes.
 6. **Scores cross the socket from White's point of view.** `Line.for_side_to_move` converts.
 7. **`engines/` imports nothing from `chessreader/`, `coach/` or `ai/`.**
 8. **Engine failures degrade, never crash.** A plugin that fails to load turns analysis off
-   (`EngineWorker`) or fails the coach's startup with a message (`EngineError`). A plugin that
-   raises on one position skips that position.
+   (`EngineWorker`) or prints the reason (`engine check`). A plugin that raises on one position
+   skips that position.
 9. **Only set UCI options the engine announces.** A home-made engine may have no `Threads`,
    `MultiPV` or `UCI_ShowWDL`.
 
-## AI socket (`ai/`)
+## AI client (`ai/`, optional tier 3)
 
-10. **The AI words, the engine judges.** The coach's decision to speak is `cp_loss`/mate/threat
-    against thresholds. The model never sees a request to evaluate a move.
-11. **Every AI call has a template fallback.** No key, timeout, 429, empty answer → template.
+10. **Off by default.** Nothing in the default path needs a key or the network.
+11. **Tier 3 may only return a move from the candidate list** it was given; anything else is ignored
+    and the player is asked.
 12. **Keys live in `.env` only.** Never in `config.yaml`, code, logs, docs or screenshots. Do not
     read or print `.env`.
 13. **`ai/` imports nothing from the other packages.** Provider differences are data
     (`providers.py`) or handled by `ChatClient._adapt`, not by per-provider code paths.
-14. **Tier 3 may only return a move from the candidate list** it was given; anything else is ignored.
 
-## Coach
+## The seam to a coach
 
-15. **Nothing blocks the camera loop.** `CoachBridge` posts from a background thread;
-    `CoachService.position` returns at once and analysis runs on one worker thread.
-16. **A misread is rejected, not played.** `GameState.apply_fen` accepts a FEN only when exactly one
-    legal move (or a takeback) explains the piece placement.
-17. **The laptop draws the e-paper image.** The firmware only copies pixels. The image is 800×480,
-    1 bit.
-18. **The page shows the facts behind every sentence** (`FeedItem.facts`).
+14. **`chessreader` never imports `coach`.** It may check that the package exists (`HAS_COACH`) to
+    offer the `coach` command. Pawnder shares these files unchanged; an import would break this repo.
+15. **Nothing blocks the camera loop.** `CoachBridge` posts from a background thread; a listener
+    that is down costs one log line.
 
 ## Repo
 
-19. **`config.yaml` is the one place for settings**; each key is a pydantic field in
+16. **`config.yaml` is the one place for settings**; each key is a pydantic field in
     `chessreader/settings.py` and a row in `docs/humans/Configuration.md`.
-20. **Docs move with the code**: `docs/humans/` for people, `docs/llm/` for agents, in the same change.
-21. **Runtime folders are never committed**: `calib/ exports/ sessions/ logs/ captures/ recordings/
-    coach.db .env engines/bin/`, firmware `config.h` / `wifi_config.h`.
+17. **Docs move with the code**: `docs/humans/` for people, `docs/llm/` for agents, in the same change.
+18. **Runtime folders are never committed**: `calib/ exports/ sessions/ logs/ captures/ recordings/
+    .env engines/bin/`, firmware `wifi_config.h`.

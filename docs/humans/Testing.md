@@ -6,8 +6,8 @@
 python -m pytest -q
 ```
 
-No camera, no AI key and no network needed. 115 tests. The coach tests that need Stockfish skip
-when it isn't installed; the home-made-engine tests always run.
+No camera, no AI key and no network needed. 86 tests, plus 2 that need a `coach/` folder and skip
+here (they run in Pawnder).
 
 | File | Covers |
 |---|---|
@@ -17,9 +17,8 @@ when it isn't installed; the home-made-engine tests always run.
 | `tests/test_matcher.py` | A 26-ply opening with captures and kingside castling, queenside castling, en passant, promotion, still frames giving no move, a missed move leaving unexplained change, a faint black-on-dark e7-e5 still scoring once the board's contrast is known |
 | `tests/test_replay.py` | Whole games recorded as sessions and replayed end to end: a 16-move game (a "hand" between moves, ~1 fps, exposure drift), impatient players, the camera bumped three times mid-game, moves taken back by hand, a dark board where the start calibration must be chosen, a hand resting beside a corner, a sleeve beside rank 8, a sleeve lying over h1, the Board window's dots refreshing every move, and a knocked-over pawn stood back up (no question, the next move still read) |
 | `tests/test_engine.py` | Stockfish found from `engine.path`, else from `PATH` when the configured path is from another computer |
-| `tests/test_engines.py` | The engine socket: both shipped Python engines meet the contract; a wrong setting says what to fix; the checker catches scores from the wrong side; a UCI engine with no options at all still runs; the Board window and the coach work with a home-made engine (it finds the knight fork with no Stockfish involved); `engine check` on the command line |
-| `tests/test_ai.py` | One key picks the provider; the reason is given when the AI is off; request fields an API rejects are dropped and remembered; errors say what to check; an empty answer never becomes a blank comment; tier 3 shows both photos and only accepts a listed move. No network: responses are canned |
-| `tests/test_coach_*.py` | The coach: game state from FEN snapshots (takebacks, misreads), the speak-or-stay-silent decision, tactic names, memory streaks, the e-paper image, the HTTP endpoints |
+| `tests/test_engines.py` | The engine socket: both shipped Python engines meet the contract; a wrong setting says what to fix; the checker catches scores from the wrong side; a UCI engine with no options at all still runs; the Board window works with a home-made engine; `engine check` and `engine analyse` on the command line |
+| `tests/test_ai.py` | The optional AI client: one key picks the provider; the reason is given when the AI is off; request fields an API rejects are dropped and remembered; errors say what to check; an empty answer never becomes a blank comment; tier 3 shows both photos and only accepts a listed move. No network: responses are canned |
 | `tests/test_openings.py` | Every book line is legal and well-formed (A00–E99), first moves are named, known lookups (Ruy Lopez, Berlin, King's Indian, Grünfeld, Najdorf, Giuoco Piano, Nimzo), transpositions (Semi-Slav three ways, English Two Knights), leaving the book keeps the name, PGN `ECO`/`Opening` tags after moves and undo |
 | `tests/test_play.py` | The live loop (`LiveGame`) with a fake camera and scripted keys: S, R, Q; keys that don't apply in a phase do nothing; after R a key acts on the new game |
 | `tests/test_display.py` | The Board window renders with and without a question, badges sharing a square don't overlap, and **R** keeps the old PGN as unfinished, waits for S with pieces off, starts at once from the start position, works mid-question |

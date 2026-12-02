@@ -1,7 +1,10 @@
 # Agent instructions
 
-This is **Chess YOLO Vision**: an ESP32 camera reads a real chess board (`chessreader/`), a swappable
-engine judges the moves (`engines/`), and a coach explains them (`coach/`, worded by `ai/`).
+This is **Chess YOLO Vision**: an ESP32 camera reads a real chess board (`chessreader/`) and a
+swappable engine judges the positions (`engines/`). It stops at the record: a PGN and an evaluation.
+
+`chessreader/`, `engines/` and `ai/` are shared, file for file, with `FortakenJay/pawnder`, which
+adds a coach. This repo is the source for them. Never import `coach` from here.
 
 Before changing code, read:
 
@@ -12,8 +15,8 @@ Before changing code, read:
 Find things with `docs/llm/FILEMAP.md` and the code graph in `graphify-out/` (`GRAPH_REPORT.md`;
 `graphify query "..."`). After adding or moving files: `graphify update .`
 
-Skills for the common jobs are in `.claude/skills/`: `plug-in-engine`, `swap-ai-provider`,
-`verify-change`, `pawnder-ui`, `jih-et-al-voice`, `navigate-codebase`. UI/UX review skills are
+Skills for the common jobs are in `.claude/skills/`: `plug-in-engine`, `verify-change`,
+`figures-and-windows`, `jih-et-al-voice`, `navigate-codebase`. UI/UX review skills are
 restored with `npx skills install` (from `skills-lock.json`).
 
 ## Before you call a change done
@@ -30,8 +33,8 @@ Touched `chessreader/`? Also replay the recorded sessions: 0 wrong accepts
 
 ## Do not
 
-- Let the engine decide which move was played, or let the AI judge a move.
-- Read, print or commit `.env`, `firmware/**/config.h` or `firmware/**/wifi_config.h`.
+- Let the engine decide which move was played.
+- Read, print or commit `.env` or `firmware/**/wifi_config.h`.
 - Start a server with `&` from a shell command; use a terminal tab.
 - Rewrite `docs/humans/` unless behaviour changed. When it did, update it in the same change, in
   the voice described by the `jih-et-al-voice` skill.

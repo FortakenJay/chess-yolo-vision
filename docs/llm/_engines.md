@@ -1,6 +1,6 @@
 # _engines
 
-Globs: `engines/**` `chessreader/engine.py` `coach/judge.py` `tests/test_engine.py` `tests/test_engines.py`
+Globs: `engines/**` `chessreader/engine.py` `chessreader/doctor.py` `tests/test_engine.py` `tests/test_engines.py`
 
 ## Contract
 
@@ -35,8 +35,9 @@ that names the setting to fix. Keep those messages actionable; tests match on th
 - `chessreader/engine.py` `EngineWorker(settings.engine, factory=None)`: builds the engine on its own
   thread, analyses only the newest position, converts with `to_analysis` to `Analysis` (SAN strings,
   eval text) for `play.render_board`. On `EngineError`: log, analysis off.
-- `coach/judge.py` `Judge(engine, time_s)`: FEN cache (cleared past 5,000), mate → `±(MATE_CP − n)`,
-  `threat()` flips the side to move on a stackless copy (no null move in UCI).
+- `chessreader/doctor.py` `cmd_engine` (the 13 checks), `cmd_engine_analyse` → `judge_game(engine, game,
+  time_s)`: one row per move, drop = mover's score before minus after, `?` at 150, `??` at 300.
+- In Pawnder, `coach/judge.py` is a third consumer. Do not import it here.
 
 ## Gotchas
 
@@ -50,5 +51,5 @@ that names the setting to fix. Keep those messages actionable; tests match on th
 ## Tests
 
 `tests/test_engines.py` (contract on both shipped engines, loader errors, wrong-side detection,
-option-less UCI engine, worker, coach with a home-made engine, CLI). Add new engines to the
-parametrized contract test.
+option-less UCI engine, worker, `engine check` and `engine analyse`). Two tests need a `coach/` folder
+and `importorskip` here. Add new engines to the parametrized contract test.

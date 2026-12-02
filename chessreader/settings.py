@@ -115,7 +115,7 @@ class ConfirmTiers(BaseModel):
 
 
 class AiSettings(BaseModel):
-    """The AI that words the coach's comments. The key itself lives in .env, never here."""
+    """Which AI to use (tier 3 here; a coach such as Pawnder uses it too). The key lives in .env, never here."""
 
     provider: str = "auto"  # auto = whichever key is in .env; or gemini, groq, openrouter, openai, anthropic, ...
     model: str = ""  # empty = the provider's default (ai/providers.py)
@@ -165,12 +165,14 @@ class PiecesSettings(BaseModel):
 
 
 class CoachSettings(BaseModel):
-    url: str = ""  # where the camera sends moves, e.g. http://localhost:8000; empty = no coach
+    """Where to send each move the camera reads. A coach such as Pawnder listens there.
+
+    The coach's own settings (when it speaks, its memory) sit in the same `coach:` block of
+    config.yaml and are read by the coach itself, so this model ignores them.
+    """
+
+    url: str = ""  # e.g. http://localhost:8000; empty = moves are not sent anywhere
     player: Literal["", "white", "black", "both"] = ""  # side to coach; empty = picked on the coach's page
-    mistake_cp: int = 150  # speak when a move loses at least this many centipawns (300+ is a blunder)
-    threat_cp: int = 250  # warn when the opponent threatens to win at least this much
-    think_time_s: float = Field(0.4, gt=0)  # engine time per position
-    db: str = "coach.db"  # the coach's memory of past games
 
 
 class Settings(BaseModel):

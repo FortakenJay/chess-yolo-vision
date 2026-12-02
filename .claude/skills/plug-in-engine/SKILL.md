@@ -1,6 +1,6 @@
 ---
 name: plug-in-engine
-description: Integrates, writes or debugs a chess engine for this project: a Python class in engines/my_engine.py, a UCI program, or a new built-in engine. Use when the user wants to swap Stockfish for their own engine, when `python run.py engine check` fails, or when the eval bar or coach behaves oddly with a home-made engine.
+description: Integrates, writes or debugs a chess engine for this project: a Python class in engines/my_engine.py, a UCI program, or a new built-in engine. Use when the user wants to swap Stockfish for their own engine, when `python run.py engine check` fails, or when the eval bar or `engine analyse` behaves oddly with a home-made engine.
 ---
 
 # Plug in an engine
@@ -12,8 +12,8 @@ Engine.analyse(board: chess.Board, time_s: float, lines: int = 1) -> list[Line] 
 Line(pv=[chess.Move, ...], cp=int|None, mate=int|None, wdl=None, depth=None)      # scores for WHITE
 ```
 
-Two consumers, neither knows which engine answered: `chessreader/engine.py` (Board window, background
-thread) and `coach/judge.py` (coach verdicts, cache, threat check).
+Consumers, none of which knows which engine answered: `chessreader/engine.py` (Board window, background
+thread) and `chessreader/doctor.py` (`engine check`, `engine analyse`). In Pawnder, `coach/judge.py` too.
 
 ## Pick the route
 
@@ -28,12 +28,12 @@ Config for a Python engine: `engine.kind: python`, `engine.plugin: engines.my_en
 
 ## The loop
 
-1. Make the change in `engines/my_engine.py` only. Do not edit `chessreader/` or `coach/` to make an
-   engine fit: fix the engine, or the adapter in `engines/`.
+1. Make the change in `engines/my_engine.py` only. Do not edit `chessreader/` to make an engine fit:
+   fix the engine, or the adapter in `engines/`.
 2. `python run.py engine check` — 13 checks. Required ones must pass.
 3. `python -m pytest tests/test_engines.py -q`
-4. See it judge: `python run.py coach --replay coach/data/demo2_sicilian.pgn --player black`, then
-   http://localhost:8000. The header names the engine. Start servers in a terminal tab, never with `&`.
+4. See it judge: `python run.py engine analyse` walks a bundled game move by move and flags what
+   the engine thinks were mistakes. Compare with Stockfish's run of the same game.
 
 ## What the failures mean
 

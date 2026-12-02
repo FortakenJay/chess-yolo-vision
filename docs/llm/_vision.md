@@ -1,7 +1,6 @@
 # _vision
 
-Globs: `chessreader/**` (except `engine.py`, `coach_bridge.py`, `doctor.py`) `tools/**` and the
-vision tests.
+Globs: `chessreader/**` (except `engine.py`, `doctor.py`) `tools/**` and the vision tests.
 
 Read `docs/humans/How-it-works.md` before changing behaviour here: it holds the maths and the
 measured numbers each threshold came from.
@@ -24,14 +23,13 @@ unexplained, off-board) → `_decide`: nothing / covered / takeback / adjusted p
   (`tests/scene.py` renders the scene).
 - Thresholds live in `config.yaml` / `settings.py`, each with a comment and a row in
   `docs/humans/Configuration.md`.
-- The engine and the coach attach through `SessionHooks`; the session knows neither.
+- The engine worker and the optional `CoachBridge` attach through `SessionHooks`; the session knows neither.
 
 ## Gotchas
 
 - `settings.ai.check_unsure_moves` gates tier 3; the judge is `LlmJudge.from_settings(settings.ai)`.
 - `Phase.WAIT_LLM` and `_check_llm` keep their names; they now wait on `ai/`.
 - `ultralytics` is imported lazily in `reader.PieceDetector` and is an optional extra.
-- `camera.host` defaults to `chesscam.local` in `config.yaml` (phone hotspot); the pydantic default
-  is still `192.168.4.1` (the camera's own hotspot).
+- `camera.host` is `192.168.4.1` (the camera's own hotspot); `chesscam.local` when it joined a Wi-Fi.
 - `sessions/` is git-ignored: replay-based checks only run where games were recorded. Say so when
   they could not be run.

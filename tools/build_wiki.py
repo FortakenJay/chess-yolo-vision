@@ -21,7 +21,7 @@ LINK = re.compile(r"(!?)\[([^\]]*)\]\(([^)\s]+)\)")
 
 SIDEBAR_ORDER = [
     ("Start", ["Home", "Setup", "Fork-guide"]),
-    ("The two sockets", ["Plug-in-your-engine", "Pick-your-AI"]),
+    ("The sockets", ["Plug-in-your-engine", "Pick-your-AI"]),
     ("Use it", ["Play-a-game", "The-coach", "Hardware", "Configuration", "Troubleshooting"]),
     ("Understand it", ["How-it-works", "Architecture", "Decision-log", "Series-log"]),
     ("Change it", ["Development", "Testing"]),

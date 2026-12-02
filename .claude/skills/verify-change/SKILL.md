@@ -16,8 +16,7 @@ mypy
 python run.py engine check
 ```
 
-All four pass on `main`. Coach tests that need Stockfish skip when it is not installed; say so in the
-report if they skipped.
+All four pass on `main`. Two tests need a `coach/` folder and skip here; that is expected.
 
 ## If you touched `chessreader/` (the camera half)
 
@@ -34,19 +33,23 @@ diff the output: it must be byte-identical. `sessions/` is git-ignored, so this 
 games were recorded. If there are no sessions on this machine, say that plainly instead of
 claiming the replay passed.
 
-## If you touched `coach/`, `engines/` or `ai/`
+## If you touched `engines/` or `ai/`
 
 ```bash
-python run.py coach --replay coach/data/demo3_queens_gambit.pgn --player black --interval 1
+python run.py engine analyse
 ```
 
-Open http://localhost:8000. Expect a blunder comment on `14... Qc7` naming the knight fork. Check
-the header names the engine and the AI you expect.
+Expect `9... Qc8` flagged in the bundled game, with Stockfish and with the example engine
+(`engine.plugin: engines.example_engine:ExampleEngine`). `ai/` has no live check without a key:
+`python -m pytest tests/test_ai.py -q` uses canned responses.
 
-## If you touched the web page or the e-paper layout
+These folders, and `chessreader/`, are shared with Pawnder file for file. This repo is the source:
+never import `coach` here, and tell the user the same change needs copying to Pawnder.
 
-Look at it. `GET /display.png` is the e-paper image. Check the page at 1440 px and at 390 px wide.
-Then use the `pawnder-ui` skill's checklist.
+## If you touched the Board or Camera window
+
+Look at it: `python tools/make_figures.py sessions/<folder>` redraws both from a recorded game.
+Then use the `figures-and-windows` skill.
 
 ## Rules
 

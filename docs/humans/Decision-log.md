@@ -2,12 +2,17 @@
 
 What was chosen, what was considered, and why. Newest first.
 
-## 2026-12-02 · One repo for the camera and the coach
+## 2026-12-02 · Two repos: the eyes, and the eyes plus a coach
 
-**Chose:** bring the coach (built as a separate hackathon repo, `pawnder`) into this repo as `coach/`.
-**Considered:** two repos linked by HTTP only.
-**Why:** a fork should be one clone. The two halves still run as separate processes and talk over
-HTTP, so the boundary survives without the second repo. The hackathon repo stays as it was submitted.
+**Chose:** this repo holds the camera and the engine socket and stops at the record. Pawnder is
+this code, file for file, plus a `coach/` folder.
+**Considered:** one repo with the coach inside it (tried first, then undone); Pawnder as an add-on
+that installs this repo as a package.
+**Why:** someone plugging in their own engine should get the board reader without a coach to wade
+through. One repo blurred that. A package dependency was the tidy answer on paper, but the reader
+is an app with its own config, calibration and model files, not a library. So the shared folders
+are identical copies, `chessreader` checks whether a `coach/` folder exists before offering the
+`coach` command, and shared fixes land here first.
 
 ## 2026-12-02 · The engine is a socket
 
@@ -25,24 +30,22 @@ The 13-check contract test tells them what is wrong before a game does.
 **Chose:** `Line.cp` and `Line.mate` are always from White's point of view, with
 `Line.for_side_to_move()` to convert.
 **Considered:** side-to-move scores, which is what most searches produce.
-**Why:** the eval bar, the PGN and the coach all think in White's terms, and UCI adapters already
+**Why:** the eval bar and the PGN think in White's terms, and UCI adapters already
 convert. One convention at the boundary means the sign bug can only live in one place, and the
 checker tests exactly that place.
 
-## 2026-12-02 · Any AI with a key, Gemini by default
+## 2026-12-02 · One small AI client instead of a vendor SDK
 
-**Chose:** one OpenAI-compatible client, a table of providers, `ai.provider: auto` that follows
-whichever key is in `.env`. Default provider: Gemini, because its key is free.
-**Considered:** keeping NVIDIA Nemotron on Nebius (the hackathon setup); one SDK per provider.
-**Why:** a forker should not need a paid account or a specific vendor to hear the coach. Every
-provider that matters speaks the same chat API, so one small client with `requests` covers them and
-drops two SDK dependencies. Nemotron remains one row in the table.
+**Chose:** the optional tier 3 (an AI breaks a tie between unsure moves) goes through one
+OpenAI-compatible client with a table of providers. Any key works; Gemini's is free.
+**Considered:** keeping the Anthropic SDK it was first written against.
+**Why:** an off-by-default feature should not pin a vendor or a dependency. The same client words
+the coach's comments in Pawnder.
 
 ## 2026-12-02 · Settings in config.yaml, secrets in .env
 
-**Chose:** every setting, the coach's included, in `config.yaml`. `.env` holds API keys only.
-**Considered:** the coach's own `.env`-based settings from the hackathon build.
-**Why:** two places to configure is one too many for a newcomer.
+**Chose:** every setting in `config.yaml`. `.env` holds API keys only.
+**Why:** one place to configure.
 
 ## 2026-12-02 · Third-party agent skills are locked, not committed
 
@@ -51,20 +54,6 @@ UI/UX skill pack with `npx skills install`.
 **Considered:** committing the installed skill folders.
 **Why:** they are 38 MB of someone else's work under their own licenses. A lock file is the honest
 way to depend on them.
-
-## 2026-10-29 · The engine judges, the AI only words
-
-**Chose:** the coach decides whether to speak from engine numbers alone; the AI gets facts and
-returns one sentence.
-**Considered:** asking the model to comment on the position.
-**Why:** language models invent chess moves. Asked only to rephrase, they have nothing to invent,
-and the page can show the exact facts behind every sentence.
-
-## 2026-10-29 · The server draws the e-paper screen
-
-**Chose:** render the whole 800×480 image on the laptop; the ESP32 copies pixels.
-**Considered:** drawing text on the ESP32.
-**Why:** changing the layout never means reflashing, and the web page can show the exact image.
 
 ## 2026-10-17 · Read moves from change, not from piece detection
 

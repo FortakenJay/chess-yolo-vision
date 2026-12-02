@@ -6,7 +6,7 @@ page gets it there. Plan on ten minutes for a UCI program and one evening for a 
 ![Fig. 5: three ways in, one socket](../media/engine-socket.svg)
 
 The app asks an engine one question: *here is a position and a time budget, what are your best
-lines?* Anything that answers it plugs in. The camera's Board window and the coach both read from
+lines?* Anything that answers it plugs in. The Board window and `engine analyse` both read from
 the same socket, and neither knows which engine answered.
 
 ## Pick your route
@@ -33,12 +33,20 @@ python run.py engine check
 ```
 
 ```bash
-python run.py coach --replay coach/data/demo2_sicilian.pgn --player black
+python run.py engine analyse
 ```
 
-Open http://localhost:8000. The header names the engine that is judging.
+```text
+Woodpusher (example engine) judges demo_fork.pgn (0.3s a move). Evals are for White.
 
-![Fig. 8: the coach judged by the example engine, with no Stockfish involved](../media/fig8-your-engine.png)
+  ...
+  9. Nd5        -1.16
+  9... Qc8??    +3.39   lost 4.5; it wanted Nxe4
+  10. Nb6       +3.39
+  ...
+```
+
+The first line names the engine that is judging. Stockfish flags the same move.
 
 ## Route A: one function
 
@@ -47,7 +55,7 @@ Open [`engines/my_engine.py`](../../engines/my_engine.py). It is a working engin
 
 ```python
 class MyEngine(ExampleEngine):
-    name = "MyEngine 0.1"  # shown in the Board window, the coach page and the logs
+    name = "MyEngine 0.1"  # shown by engine analyse and in the logs
     max_depth = 5  # plies to look ahead at most; the clock usually stops it sooner
 
     def evaluate(self, board: chess.Board) -> int:
@@ -98,12 +106,12 @@ it passes the contract, so it is the skeleton to grow from.
 The rules of the socket, from [`engines/base.py`](../../engines/base.py):
 
 1. **Return at least one `Line`.** Its `pv` is the line of moves; `pv[0]` is the move to play and
-   must be legal. More moves in `pv` let the coach say what the blunder allows.
+   must be legal. More moves in `pv` show as the line in the Board window.
 2. **Scores are from White's side.** `cp=+150` means White is a pawn and a half up, whoever is to
    move. Most searches score for the side to move instead. `Line.for_side_to_move(board, pv, cp=...)`
    converts, so use it and never think about the sign again.
 3. **Mates go in `mate`, not `cp`.** `mate=2` (via `for_side_to_move`) means the mover mates in two
-   moves. The coach words "you have mate in 2" from it.
+   moves. The Board window shows it as `M2`.
 4. **Leave the board as you found it.** Push and pop in pairs, or search on `board.copy()`.
 5. **Respect `time_s`.** Return in about that many seconds. Check the clock inside your loop.
 6. **`lines`** is how many lines the Board window would like. Returning one is fine.
@@ -191,11 +199,19 @@ move" fails, your scores are from the mover's side. Use `Line.for_side_to_move`.
 
 ## See it judge a game
 
-No camera needed. The coach can replay a game and your engine judges every move:
+No camera needed. Your engine walks a game and prints what it thinks after every move:
 
 ```bash
-python run.py coach --replay coach/data/demo2_sicilian.pgn --player black
+python run.py engine analyse
 ```
+
+```bash
+python run.py engine analyse my_game.pgn --time 1.0
+```
+
+A `?` marks a move that lost 1.5 pawns or more by your engine's own count, `??` three or more, with
+the move it wanted instead. Run it with Stockfish, then with yours, and compare. That is the
+fastest way to see what your evaluation gets wrong.
 
 With the camera, nothing else changes: `python run.py play --start` shows your engine's evaluation
 and best move in the Board window.
@@ -207,15 +223,13 @@ and best move in the Board window.
 | Used for | Not used for |
 |---|---|
 | The eval bar, best move and lines in the Board window | Deciding which move was played. The camera does that from pixels alone, so a blunder is recorded as played |
-| The coach's verdict: was that a mistake, what does it allow, is there a threat | Wording the comment. The AI does that, from the engine's facts |
+| `engine analyse`: a game judged move by move | Anything in the PGN. The record does not depend on the engine |
 
-A weak engine makes a weak coach. It will miss deep tactics and call quiet moves blunders when its
-evaluation swings. That is the fun part: you can watch your engine's judgement improve against the
-same demo games as you work on it.
+One setting to tune for a slower engine: `engine.think_time_s` (default 0.5 seconds per position).
 
-Two settings to tune for a slower engine: `engine.think_time_s` (Board window, default 0.5) and
-`coach.think_time_s` (coach, default 0.4). The coach thresholds `coach.mistake_cp` and
-`coach.threat_cp` assume centipawns on Stockfish's scale; if your evaluation runs hot, raise them.
+**Want your engine to explain itself in words?** [Pawnder](https://github.com/FortakenJay/pawnder)
+is this code plus a coach. It contains this same `engines/` folder, so an engine that plugs in here
+plugs in there unchanged, and the coach then speaks from your engine's verdicts.
 
 ## Keep it honest in CI
 
@@ -234,7 +248,7 @@ anyone sits down at a board. `tests/test_engines.py` holds the same checks as un
 | [`engines/loader.py`](../../engines/loader.py) | Turns `config.yaml` into an engine |
 | [`engines/check.py`](../../engines/check.py) | The 13 contract checks |
 | [`chessreader/engine.py`](../../chessreader/engine.py) | Board window side: a background thread around the socket |
-| [`coach/judge.py`](../../coach/judge.py) | Coach side: a cache and the threat check around the socket |
+| [`chessreader/doctor.py`](../../chessreader/doctor.py) | `engine check` and `engine analyse` on the command line |
 
 Stuck? [Troubleshooting](Troubleshooting.md#engine) lists the messages and their fixes.
 

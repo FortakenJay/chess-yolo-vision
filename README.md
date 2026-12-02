@@ -1,21 +1,17 @@
 # Chess YOLO Vision
 
-**A camera that watches a real chess board, and a coach that speaks up when it matters.**
+**A camera that watches a real chess board and writes down the game. Bring your own engine.**
 
 *Jih et al., 2026*
 
-I built this because over-the-board players get nothing. Online, every game is analysed the second
-it ends. On a real board you find out a week later, or never. So a $10 camera watches the board.
-An engine judges each move. A coach says one sentence when you blunder.
+I built this because a real board keeps no record. Online, every move is saved and judged. Over the
+board, the game is gone when the pieces go back in the box. So a $10 camera watches the board. It
+reads each move, saves the game, and shows what an engine thinks. That engine can be yours.
 
 | | |
 |---|---|
 | ![Fig. 1: what the camera sees. Green is the board it found, red is what changed since the last move](docs/media/fig1-camera.jpg) | ![Fig. 2: the Board window. The same frame flattened, with the engine's evaluation, best move and lines](docs/media/fig2-board.jpg) |
 | *Fig. 1: what the camera sees.* | *Fig. 2: what the computer makes of it.* |
-
-![Fig. 3: the coach's web page, a move after Black walked into a knight fork for the third game in a row](docs/media/fig3-coach.png)
-
-*Fig. 3: the coach, one move after a blunder.*
 
 ## Abstract
 
@@ -25,8 +21,9 @@ An engine judges each move. A coach says one sentence when you blunder.
   recorded as played.
 - **The engine is a socket.** Stockfish judges by default. Any UCI program plugs in with two lines
   of config. An engine you wrote in Python plugs in by filling one function.
-- **The AI only words.** The engine's numbers decide whether the coach speaks. An AI turns those
-  facts into a sentence. A free Gemini key works, so does any other provider, so does none.
+- **It stops at the record.** A PGN, a live evaluation, and every move offered over HTTP to whatever
+  wants to listen. A coach that talks is a separate project, [Pawnder](https://github.com/FortakenJay/pawnder),
+  built on top of this one.
 
 ## Try it in five minutes
 
@@ -53,38 +50,49 @@ python -m pip install -r requirements.txt
 ```
 
 Install Stockfish (`brew install stockfish`, `sudo apt install stockfish`, or the `.exe` from
-[stockfishchess.org](https://stockfishchess.org/download/) dropped into `engines/bin/`), then ask
-the doctor and start the coach on a demo game:
+[stockfishchess.org](https://stockfishchess.org/download/) dropped into `engines/bin/`). Then ask
+the doctor, and watch the engine judge a game:
 
 ```bash
 python run.py doctor
 ```
 
 ```bash
-python run.py coach --replay coach/data/demo2_sicilian.pgn --player black
+python run.py engine analyse
 ```
 
-Open http://localhost:8000. The game plays itself and the coach stays quiet until it shouldn't.
-The full walk, camera and e-paper included, with pictures: **[Setup](docs/humans/Setup.md)**.
+```text
+Stockfish 19 judges demo_fork.pgn (0.3s a move). Evals are for White.
+
+  ...
+  8... Be6      +0.21
+  9. Nd5        +0.25
+  9... Qc8?     +2.58   lost 2.3; it wanted Nbd7
+  10. Nb6       +2.82
+  ...
+
+26 moves, 1 flagged (? lost 1.5 pawns or more, ?? lost 3 or more).
+```
+
+The full walk, camera included, with pictures: **[Setup](docs/humans/Setup.md)**.
 
 ## Method
 
-![Fig. 4: the pipeline. Dashed boxes are sockets](docs/media/system.svg)
+![Fig. 3: the pipeline. The green dashed box is a socket](docs/media/system.svg)
 
 | Folder | Job |
 |---|---|
-| [`chessreader/`](chessreader) | **Reads.** Finds the board, waits until it is still, scores every legal move against what changed, writes the PGN |
+| [`chessreader/`](chessreader) | **Reads.** Finds the board, waits until it is still, scores every legal move against what changed, writes the PGN, draws the two windows |
 | [`engines/`](engines) | **Judges.** One contract. Stockfish, any UCI program, or your Python class behind it |
-| [`coach/`](coach) | **Explains.** Asks the engine, names the tactic, remembers your habits, speaks only on a mistake or a threat |
-| [`ai/`](ai) | **Words it.** One client for Gemini, Groq, OpenRouter, OpenAI, Anthropic, Nebius, Ollama or your own server |
-| [`firmware/`](firmware) | The two ESP32 sketches: the camera and the e-paper screen |
+| [`firmware/`](firmware) | The ESP32 camera sketch |
+| [`ai/`](ai) | Optional and off: lets an AI break a tie when the camera is unsure between two moves |
 
 How a move is read from pixels, with the maths: [How it works](docs/humans/How-it-works.md).
-The four packages and the path of one move: [Architecture](docs/humans/Architecture.md).
+The packages and the path of one move: [Architecture](docs/humans/Architecture.md).
 
 ## Plug in your engine
 
-![Fig. 5: three ways in, one socket](docs/media/engine-socket.svg)
+![Fig. 4: three ways in, one socket](docs/media/engine-socket.svg)
 
 The app asks an engine one question: here is a position and a time budget, what are your best
 lines? Open [`engines/my_engine.py`](engines/my_engine.py). It already runs. Make it yours:
@@ -110,33 +118,18 @@ engine:
   plugin: engines.my_engine:MyEngine
 ```
 
-Then check it against the contract. Thirteen checks, and the app works when they pass:
+Check it against the contract, then watch it judge the same game Stockfish did:
 
 ```bash
 python run.py engine check
 ```
 
+```bash
+python run.py engine analyse
+```
+
 Have a compiled engine that speaks UCI? No Python at all: `kind: uci` and `path: engines/bin/yours`.
 The manual, with all four routes: **[Plug in your engine](docs/humans/Plug-in-your-engine.md)**.
-
-## Pick your AI
-
-The coach works with no key: it speaks in template sentences. For a human voice, get a free key at
-[aistudio.google.com/apikey](https://aistudio.google.com/apikey), then:
-
-```bash
-cp .env.example .env
-```
-
-Paste the key after `GEMINI_API_KEY=` and test it:
-
-```bash
-python run.py ai check
-```
-
-Any other provider works the same way: paste its key instead. The AI never judges a move. It gets
-the engine's facts and one instruction, say it in one sentence, and the web page shows those facts
-beside every comment. More: **[Pick your AI](docs/humans/Pick-your-AI.md)**.
 
 ## On a real board
 
@@ -144,23 +137,15 @@ beside every comment. More: **[Pick your AI](docs/humans/Pick-your-AI.md)**.
 |---|---|
 | Camera | Freenove ESP32-WROVER CAM (OV2640), about $10, mounted above the board |
 | Board and pieces | Any normal set with contrasting squares |
-| Network | One phone hotspot that the camera and the laptop both join |
-| E-paper screen, optional | Waveshare 7.5" V2 on its ESP32 driver board |
-
-Two terminals:
-
-```bash
-python run.py coach
-```
+| Computer | Windows, macOS or Linux. No GPU |
 
 ```bash
 python run.py play --start
 ```
 
-Flashing, mounting and the network: [Setup](docs/humans/Setup.md) and [Hardware](docs/humans/Hardware.md).
-Every key and how to fix a misread: [Play a game](docs/humans/Play-a-game.md).
-
-![Fig. 6: the e-paper screen beside the board, drawn by the laptop](docs/media/fig6-epaper.png)
+Two windows open. Make a move and take your hand away. A second later the move is read, the PGN is
+saved and the evaluation updates. Flashing and mounting: [Setup](docs/humans/Setup.md) and
+[Hardware](docs/humans/Hardware.md). Every key and how to fix a misread: [Play a game](docs/humans/Play-a-game.md).
 
 ## Results
 
@@ -170,9 +155,9 @@ Measured, with the conditions. Details and dates: [Testing](docs/humans/Testing.
 |---|---|
 | Real games recorded and replayed: 5 sessions, up to 20 plies, 2 with takebacks by hand | Board state right on every still frame (0 wrong of 290, 298, 627, 878 and 83). **0 wrong accepts** |
 | Synthetic 16-move game at about 1 frame per second | 16 of 16 read, 94% without asking |
-| The 2026-12-02 refactor (engine socket, AI socket, coach merged in) | All 12 recorded sessions replay byte-identical to the code before it |
-| The example home-made engine, judging the demo games through the coach | Finds the same knight fork Stockfish does |
-| Test suite | 115 tests; no camera, key or network needed |
+| The 2026-12-02 refactor that added the engine socket | All 12 recorded sessions replay byte-identical to the code before it |
+| The example home-made engine on the bundled game | Flags the same blunder Stockfish does (9... Qc8) |
+| Test suite | 86 tests; no camera, key or network needed |
 
 ## Limitations
 
@@ -184,10 +169,21 @@ Measured, with the conditions. Details and dates: [Testing](docs/humans/Testing.
   while it moves, needs **C** to recalibrate.
 - **Under-promotion is weak.** The YOLO model reads this set poorly. The default is a queen; fix it
   with **Z** then **T**.
-- **A weak engine is a weak coach.** The coach believes whatever engine you plug in.
-- **The AI path is tested against canned responses.** Each provider's live behaviour is checked by
-  you, with `python run.py ai check`.
-- **No post-game review yet.** The plumbing is there and nothing writes it.
+- **It shows numbers, it does not explain them.** An evaluation and a best move, no words. For a
+  coach that speaks, see Pawnder below.
+
+## Chess YOLO Vision and Pawnder
+
+Two repos, one line between them.
+
+| Repo | What it is | Pick it when |
+|---|---|---|
+| **Chess YOLO Vision** (this one) | The eyes. The camera reads the game; an engine you can swap shows its evaluation; a PGN comes out | You want the board read, or you are plugging in your own engine |
+| [Pawnder](https://github.com/FortakenJay/pawnder) | The eyes, plus a coach: it decides when to speak, an AI words it, an e-paper screen shows it | You want to be coached while you play |
+
+Pawnder contains these same `chessreader/`, `engines/` and `ai/` folders, file for file, and adds a
+`coach/` folder. An engine that plugs in here plugs in there unchanged. To feed a running coach
+from this repo, set `coach.url` in `config.yaml`.
 
 ## Fork it
 
@@ -206,8 +202,8 @@ Start at **[docs/Home.md](docs/Home.md)**.
 | For | Read |
 |---|---|
 | Getting it running | [Setup](docs/humans/Setup.md) · [Hardware](docs/humans/Hardware.md) · [Troubleshooting](docs/humans/Troubleshooting.md) |
-| The two sockets | [Plug in your engine](docs/humans/Plug-in-your-engine.md) · [Pick your AI](docs/humans/Pick-your-AI.md) |
-| Using it | [Play a game](docs/humans/Play-a-game.md) · [The coach](docs/humans/The-coach.md) · [Configuration](docs/humans/Configuration.md) |
+| Your engine | [Plug in your engine](docs/humans/Plug-in-your-engine.md) |
+| Using it | [Play a game](docs/humans/Play-a-game.md) · [Configuration](docs/humans/Configuration.md) |
 | Understanding it | [How it works](docs/humans/How-it-works.md) · [Architecture](docs/humans/Architecture.md) · [Decision log](docs/humans/Decision-log.md) |
 | Changing it | [Fork guide](docs/humans/Fork-guide.md) · [Development](docs/humans/Development.md) · [Testing](docs/humans/Testing.md) |
 | The story | [Series log](docs/humans/Series-log.md): the build as episodes, each bug with its fix |
@@ -220,14 +216,13 @@ Coding agents start at [`AGENTS.md`](AGENTS.md). The code graph is in
 ```bibtex
 @software{jih2026chessyolovision,
   author = {Jih et al.},
-  title  = {Chess YOLO Vision: a camera that watches a real chess board, and a coach that speaks up when it matters},
+  title  = {Chess YOLO Vision: a camera that watches a real chess board and writes down the game},
   year   = {2026},
   url    = {https://github.com/FortakenJay/chess-yolo-vision}
 }
 ```
 
-The coach began as *Pawnder*, built at a hackathon on NVIDIA Nemotron. Stockfish is the default
-judge and python-chess does the rules.
+Stockfish is the default judge and python-chess does the rules.
 
 ## License
 

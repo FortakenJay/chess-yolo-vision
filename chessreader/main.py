@@ -2,16 +2,18 @@
 
 python run.py doctor                 # is this computer set up?
 python run.py play --start           # find the board and track a game (the default command)
-python run.py coach                  # the coach: server, web page, e-paper screen
 python run.py engine check           # does the engine in config.yaml plug in?
+python run.py engine analyse         # watch that engine judge a game, no camera needed
 python run.py ai check               # does the AI key work?
 python run.py replay sessions/<folder> --pgn game.pgn
 python run.py check | calibrate | view | record
+python run.py coach                  # only where a coach/ folder exists (Pawnder)
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import logging
 import sys
 import time
@@ -232,11 +234,12 @@ def cmd_play(settings: Settings, auto_start: bool = False) -> int:
         grabber.stop()
 
 
+HAS_COACH = importlib.util.find_spec("coach") is not None  # Pawnder adds a coach/ folder next to this package
+
 COMMANDS = {
     "play": "watch the board and track a game (the default)",
-    "coach": "run the coach: server, web page, e-paper screen",
-    "doctor": "check this computer is set up: packages, engine, AI key, camera",
-    "engine": "check that the engine in config.yaml plugs in",
+    "doctor": "check this computer is set up: packages, engine, camera",
+    "engine": "check that the engine in config.yaml plugs in, or watch it judge a game",
     "ai": "check the AI key, or list the models it can use",
     "replay": "re-read a recorded session and score it against a PGN",
     "check": "camera network and settings, no windows",
@@ -244,6 +247,8 @@ COMMANDS = {
     "view": "live camera and top-down view",
     "record": "save the live stream to a video file",
 }
+if HAS_COACH:
+    COMMANDS["coach"] = "run the coach: server, web page, e-paper screen"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -257,12 +262,16 @@ def build_parser() -> argparse.ArgumentParser:
     add = {
         name: sub.add_parser(name, help=text, parents=[common]) for name, text in COMMANDS.items() if name != "coach"
     }
-    sub.add_parser("coach", help=COMMANDS["coach"], parents=[common], add_help=False)  # its options: coach/__main__.py
+    if HAS_COACH:  # its options are parsed by coach/__main__.py
+        sub.add_parser("coach", help=COMMANDS["coach"], parents=[common], add_help=False)
     add["play"].add_argument("--start", action="store_true", help="find the board and start the game automatically")
     add["replay"].add_argument("source", help="a session folder or a video file")
     add["replay"].add_argument("--pgn", help="ground-truth PGN to score against")
     add["replay"].add_argument("--ai", "--llm", dest="ai", action="store_true", help="allow tier 3 (costs API calls)")
-    add["engine"].add_argument("action", nargs="?", default="check", choices=["check", "info"])
+    add["engine"].add_argument("action", nargs="?", default="check", choices=["check", "info", "analyse"])
+    add["engine"].add_argument(
+        "pgn", nargs="?", help="analyse: a game to judge (default: a bundled game with a blunder)"
+    )
     add["engine"].add_argument("--time", type=float, default=0.3, help="seconds the engine gets per position")
     add["ai"].add_argument("action", nargs="?", default="check", choices=["check", "models"])
     return parser
@@ -274,6 +283,8 @@ def run_setup_command(args: argparse.Namespace, settings: Settings) -> int:
 
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
     if args.command == "engine":
+        if args.action == "analyse":
+            return doctor.cmd_engine_analyse(settings, args.pgn, args.time)
         return doctor.cmd_engine(settings, args.action, args.time)
     if args.command == "ai":
         return doctor.cmd_ai(settings, args.action)

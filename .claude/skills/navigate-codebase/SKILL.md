@@ -12,14 +12,13 @@ Three maps, cheapest first.
 `docs/llm/INDEX.md` → `docs/llm/FILEMAP.md` lists every module with its job. `docs/llm/SYSTEM.md`
 holds the invariants. Read the `_domain.md` file for the folder you are about to change.
 
-The four packages:
+The packages:
 
 | Folder | Job |
 |---|---|
 | `chessreader/` | Camera → board → moves. `session.py` is the core, `play.py` the windows |
 | `engines/` | The engine socket: contract, UCI adapter, example, `my_engine.py` |
-| `ai/` | One chat client, a table of providers |
-| `coach/` | Judge, speak-or-silent, tactic names, memory, e-paper image, web server |
+| `ai/` | Optional: one chat client for the tier-3 tie-break |
 
 ## 2. The graph (structure questions)
 
@@ -27,9 +26,9 @@ The four packages:
 surprising cross-module links. `graphify-out/graph.html` is the same graph, clickable.
 
 ```bash
-graphify query "how does a move read by the camera reach the e-paper screen"
-graphify path "GameSession" "CoachService" --undirected
-graphify explain "Judge"
+graphify query "how does a move read by the camera reach the Board window"
+graphify path "GameSession" "EngineWorker" --undirected
+graphify explain "MoveMatcher"
 ```
 
 Use the graph for "what depends on X", "what is the path from A to B", "what would this touch".
@@ -49,8 +48,7 @@ Commit `graph.json`, `graph.html`, `GRAPH_REPORT.md` and `manifest.json`. The ca
 ## Landmarks
 
 - A move's journey: `stream.FrameGrabber` → `session.GameSession.process` → `matcher.MoveMatcher` →
-  `confirm` tiers → `storage.GameRecord` → hooks → `coach_bridge.CoachBridge` → HTTP →
-  `coach.service.CoachService.position` → `judge.Judge` → `engines.Engine.analyse` → `coach.Coach` →
-  `ai.ChatClient.chat` → `display.render` → `/display.bmp`.
+  `confirm` tiers → `storage.GameRecord` → hooks → `engine.EngineWorker` → `engines.Engine.analyse` →
+  `play.render_board`. With `coach.url` set, also `coach_bridge.CoachBridge` → HTTP.
 - Every command starts in `chessreader/main.py`.
 - Every setting is a pydantic model in `chessreader/settings.py`, mirrored in `config.yaml`.

@@ -7,7 +7,7 @@ and unexplained share.
 
 | Symptom | Cause / fix |
 |---|---|
-| `No route to chesscam.local ...` or `Can't reach ESP32 ...` | The laptop and the camera are not on the same network. Join the phone hotspot (or `ChessCam` if the camera fell back to its own hotspot; then set `camera.host: 192.168.4.1`). If `.local` names don't resolve on your system, use the IP the camera prints on the Serial Monitor |
+| `No route to 192.168.4.1 ...` or `Can't reach ESP32 ...` | The laptop and the camera are not on the same network. Connect the laptop's Wi-Fi to `ChessCam`; after the ESP32 restarts, Windows sometimes joins another network. If the camera joined your own Wi-Fi, set `camera.host` to `chesscam.local` or the IP it prints on the Serial Monitor |
 | `PC is on the camera network but the ESP32 isn't answering` | The ESP32 is stuck. Press its reset button, then check the Serial Monitor |
 | Stream fails with "connection reset" | Another viewer holds the single stream slot (often a browser tab on `192.168.4.1`). Close it, or use `camera.source: capture` (default) |
 | Very slow frames, timeouts, pings of hundreds of ms | The ESP32 itself is slow: see [hardware.md](Hardware.md#camera-speed). Use a good 5 V supply, flash the current firmware, keep the antenna end uncovered and 1–3 m from the PC |
@@ -65,18 +65,15 @@ Run `python run.py engine check` first: it says which engine `config.yaml` asks 
 | `respects the time budget` warns | `analyse` must return in about `time_s` seconds. Check the clock inside your search loop |
 | No eval shown | The engine needs `engine.think_time_s` after each move; check the log for `Engine ready` and for engine errors |
 
-## AI and coach
+## AI tie-break (tier 3) and listeners
 
-Run `python run.py ai check` first: it sends one test request and prints the answer or the reason.
+Both are optional and off by default. Run `python run.py ai check` first: it sends one test request
+and prints the answer or the reason.
 
 | Symptom | Fix |
 |---|---|
-| Web page says `no AI key: template comments` | No key in `.env`. Copy `.env.example` to `.env` and paste one ([Pick your AI](Pick-your-AI.md)). The coach works without it |
+| `Tier 3 (AI check) off: no AI key ...` | `ai.check_unsure_moves` is on and there is no key in `.env`. Copy `.env.example` to `.env` and paste one, or turn the setting off |
 | `the key was rejected` (401/403) | The key is wrong, expired, or belongs to another provider than `ai.provider` |
 | `no model called ...` (404) | Model names change. Run `python run.py ai models` and set `ai.model` |
-| `rate limit reached` (429) | Free tiers allow a few requests a minute. The coach falls back to the template for that comment and tries the AI again on the next one |
-| `empty answer` | The model spent its tokens thinking. Pick a lighter model, or one without a reasoning mode |
-| `Coach not reachable at http://localhost:8000` in the camera's log | Start `python run.py coach` (in a second terminal), or set `coach.url: ''` to play without it |
-| `Coach couldn't follow that move` | The coach got a position no legal move explains. It ignores it and carries on; a takeback or the next move resyncs it |
-| E-paper stays blank | `firmware/EinkCoach/config.h`: hotspot name, password and `COACH_HOST` (the coach prints it at startup). Then check the driver board's A/B switch for your panel in Waveshare's manual |
-| E-paper shows an error screen | It can't reach the coach: the laptop left the hotspot, or the coach isn't running |
+| `rate limit reached` (429) | Free tiers allow a few requests a minute. That move is asked of you instead |
+| `Coach not reachable at ...` in the log | `coach.url` is set and nothing is listening there. Start the listener, or set `coach.url: ''` |

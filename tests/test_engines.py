@@ -10,9 +10,6 @@ import pytest
 from chessreader.engine import EngineWorker, to_analysis
 from chessreader.main import main
 from chessreader.settings import EngineSettings
-from coach.coach import Coach
-from coach.config import Settings
-from coach.judge import MATE_CP, Judge
 from engines import Engine, EngineError, Line, UciEngine, load_engine
 from engines.check import check_engine, passed
 from engines.example_engine import ExampleEngine
@@ -116,6 +113,11 @@ def test_a_broken_plugin_turns_analysis_off_instead_of_crashing(caplog):
 
 def test_the_coach_judges_with_a_home_made_engine():
     """No Stockfish involved: Woodpusher sees the knight fork, so the coach calls h3 a blunder."""
+    pytest.importorskip("coach", reason="the coach lives in Pawnder")
+    from coach.coach import Coach
+    from coach.config import Settings
+    from coach.judge import Judge
+
     judge = Judge(ExampleEngine(), time_s=1.0)
     coach = Coach(Settings.load(), judge, None)
     board = chess.Board(FORK)
@@ -126,6 +128,9 @@ def test_the_coach_judges_with_a_home_made_engine():
 
 
 def test_the_judge_turns_mate_lines_into_big_scores():
+    pytest.importorskip("coach", reason="the coach lives in Pawnder")
+    from coach.judge import MATE_CP, Judge
+
     class Mates(Engine):
         def analyse(self, board, time_s, lines=1):
             return [Line([next(iter(board.legal_moves))], mate=-2)]
@@ -144,3 +149,24 @@ def test_engine_check_command(tmp_path, capsys):
     config.write_text("engine:\n  kind: python\n  plugin: engines.my_engine:Missing\n")
     assert main(["engine", "check", "--config", str(config)]) == 1
     assert "no class called Missing" in capsys.readouterr().out
+
+
+def test_engine_analyse_shows_any_engine_judging_a_game(tmp_path, capsys):
+    """The no-camera demo: the configured engine walks a game and flags the move that loses the exchange."""
+    config = tmp_path / "config.yaml"
+    config.write_text("engine:\n  kind: python\n  plugin: engines.example_engine:ExampleEngine\n")
+    assert main(["engine", "analyse", "--time", "0.3", "--config", str(config)]) == 0
+    out = capsys.readouterr().out
+    assert "Woodpusher" in out
+    assert "26 moves" in out
+    assert "9... Qc8?" in out  # walks into Nb6, forking queen and rook
+
+    assert main(["engine", "analyse", str(tmp_path / "missing.pgn"), "--config", str(config)]) == 1
+
+
+def test_the_coach_command_exists_only_where_a_coach_folder_does():
+    import importlib.util
+
+    from chessreader.main import COMMANDS
+
+    assert ("coach" in COMMANDS) == (importlib.util.find_spec("coach") is not None)

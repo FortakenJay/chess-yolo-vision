@@ -1,9 +1,9 @@
 # Every setting, in one file. Relative paths resolve against this folder (the project root).
-# Secrets (your AI key) do NOT go here: they go in .env (copy .env.example).
+# Secrets (an AI key, if you use one) do NOT go here: they go in .env (copy .env.example).
 #
-# The three you are most likely to change are first: engine, ai, coach.
+# The block you are most likely to change is first: engine.
 
-engine:                      # who judges the moves. Manual: docs/humans/Plug in your engine.md
+engine:                      # who judges the moves. Manual: docs/humans/Plug-in-your-engine.md
   enabled: true
   kind: stockfish            # stockfish = find Stockfish | uci = any UCI program at `path` | python = your class in `plugin`
   path: ''                   # stockfish/uci: the program. Empty = look on PATH, Homebrew and engines/bin/
@@ -13,26 +13,22 @@ engine:                      # who judges the moves. Manual: docs/humans/Plug in
   multipv: 3                 # lines shown in the Board window
   show_best_moves: true      # false = training/review mode (hide best moves while playing)
 
-ai:                          # who words the coach's comments. Manual: docs/humans/Pick your AI.md
-  provider: auto             # auto = whichever key is in .env | gemini | groq | openrouter | openai | anthropic | nebius | ollama | custom | off
+coach:                       # optional: send each move to a coach that listens, such as Pawnder
+  url: ''                    # e.g. http://localhost:8000; empty = moves are not sent anywhere
+  player: ''                 # side to coach: white, black or both; '' = pick it on the coach's page
+
+ai:                          # optional, off: let an AI break ties when the camera is unsure (tier 3)
+  check_unsure_moves: false  # true = show before/after photos to the AI before asking you. Needs a key in .env
+  provider: auto             # auto = whichever key is in .env | gemini | groq | openrouter | openai | anthropic | nebius | ollama | custom
   model: ''                  # empty = the provider's default (ai/providers.py). `python run.py ai models` lists yours
-  review_model: ''           # post-game review; empty = the provider's default
+  review_model: ''           # not used by the camera
   base_url: ''               # only for provider: custom
   timeout_s: 20.0
-  check_unsure_moves: false  # tier 3: when the camera is unsure, show before/after photos to the AI (needs a model that reads images)
-
-coach:                       # Pawnder, the coach (python run.py coach)
-  url: http://localhost:8000 # where the camera sends each move; empty = no coach
-  player: ''                 # side to coach: white, black or both; '' = pick it on the coach's web page
-  mistake_cp: 150            # speak when a move loses at least this many centipawns (300+ is called a blunder)
-  threat_cp: 250             # warn when the opponent threatens to win at least this much
-  think_time_s: 0.4          # engine time per position for the coach
-  db: coach.db               # the coach's memory of past games (SQLite)
 
 # ---------------------------------------------------------------- camera and vision (tuned; rarely changed)
 
 camera:
-  host: chesscam.local       # on the phone hotspot (or the IP the camera prints); 192.168.4.1 on its own ChessCam hotspot
+  host: 192.168.4.1          # the camera's own ChessCam hotspot. If it joined your Wi-Fi instead: chesscam.local, or the IP it prints
   http_port: 80              # /capture, /control, /status
   stream_port: 81            # /stream
   source: capture            # capture = poll /capture (works with a browser open); stream = MJPEG on :81

@@ -1,14 +1,12 @@
 # Hardware
 
-Two boards, both optional. The camera reads the game. The e-paper screen shows the coach's words
-beside the board. First-time setup in order: [Setup](Setup.md).
+One board: the camera. First-time setup in order: [Setup](Setup.md).
 
 | Part | Used here | Notes |
 |---|---|---|
 | Camera | Freenove ESP32-WROVER CAM (OV2640, 4 MB PSRAM) | About $10. Firmware: `firmware/CameraWebServer` |
 | Board and pieces | Any normal set | Light and dark squares must contrast; tested on a roll-up vinyl board |
 | Camera mount | Anything that holds it above the board | Near-overhead works best. Small sways are followed; a mount that can't swing is better |
-| E-paper screen (optional) | Waveshare 7.5" V2 (800×480) + Waveshare e-Paper ESP32 Driver Board | Firmware: `firmware/EinkCoach` |
 | Computer | Windows 11, macOS or Linux, Python 3.12 or newer | No GPU needed |
 
 ## The camera board
@@ -23,12 +21,10 @@ the images.
 
 ## Flashing the camera
 
-1. Copy `firmware/CameraWebServer/wifi_config.example.h` to `wifi_config.h` (same folder,
-   git-ignored) and put your phone hotspot's name and password in it.
-2. Open `firmware/CameraWebServer/CameraWebServer.ino` in the Arduino IDE (the folder name must stay
+1. Open `firmware/CameraWebServer/CameraWebServer.ino` in the Arduino IDE (the folder name must stay
    `CameraWebServer`).
-3. Install the **esp32** boards package (tested with 3.3.12).
-4. Tools menu:
+2. Install the **esp32** boards package (tested with 3.3.12).
+3. Tools menu:
 
    | Setting | Value |
    |---|---|
@@ -37,26 +33,23 @@ the images.
    | Partition Scheme | **Huge APP (3MB No OTA/1MB SPIFFS)** |
    | Port | the CH340 port |
 
-5. Upload. Open the Serial Monitor at 115200 baud and press the board's reset button. You should see:
+4. Upload. Open the Serial Monitor at 115200 baud and press the board's reset button. You should see:
 
    ```
-   Joined 'your-hotspot'; also reachable as chesscam.local
-   Camera Ready! Use 'http://172.20.10.4' to connect
+   Hotspot 'ChessCam' started (password 'none')
+   Camera Ready! Use 'http://192.168.4.1' to connect
    [alive] uptime 5s, clients 0, free heap ..., free psram 4...
    ```
 
    `free psram` must be well above 0. If it's 0, PSRAM isn't enabled in the Tools menu, and the
    board runs out of memory and stops answering on Wi-Fi.
 
-Without a `wifi_config.h`, or when the hotspot can't be joined within 20 seconds, the camera starts
-its own open hotspot instead: `ChessCam`, at `192.168.4.1`.
-
 ### What was changed from the stock example
 
 | Change | Why |
 |---|---|
 | Pins chosen automatically from the board type (`board_config.h`) | `ESP32 Wrover Module` → Freenove WROVER pins; `ESP32S3 Dev Module` → Freenove S3 pins. The stock file selected a different board (ESP-EYE), so the camera failed to start |
-| Joins a phone hotspot (`wifi_config.h`); falls back to its own open hotspot `ChessCam` | eduroam can't be used (see below). On the phone hotspot the laptop keeps its internet for the AI. The fallback hotspot is open because Windows' PIN prompt rejected a password |
+| Makes its own open hotspot `ChessCam`; joins your Wi-Fi instead when a `wifi_config.h` exists | eduroam can't be used (see below). The hotspot is open because Windows' PIN prompt rejected a password. Joining a phone hotspot lets the laptop keep its internet |
 | Camera clock 10 MHz instead of 20 MHz | Less data for the ESP32 to move; aimed at the slow Wi-Fi (see [Camera speed](#camera-speed)) |
 | Debug output off, a heartbeat line every 5 s | Shows whether the board is alive and whether PSRAM is found |
 | Warning printed when PSRAM is missing | The most common cause of "connected but nothing loads" |
@@ -66,24 +59,21 @@ Image orientation is **not** set in the firmware. The PC sets it at startup over
 
 ## Network
 
-![Fig. 7: what connects to what](../media/setup-network.svg)
+**The camera's own hotspot (default).** Network `ChessCam`, no password, camera always at
+**192.168.4.1**. The laptop gets an address like 192.168.4.2. While its Wi-Fi is on `ChessCam` the
+laptop has no internet over Wi-Fi; a wired connection keeps working.
 
-**The phone hotspot (default).** The camera, the laptop and the e-paper screen all join one
-2.4 GHz phone hotspot (iPhone: Personal Hotspot → *Maximize Compatibility* on). The camera is then
-`http://chesscam.local`, or the IP it prints on the Serial Monitor. The laptop keeps its internet,
-which the AI needs.
-
-**The camera's own hotspot (fallback).** Network `ChessCam`, no password, camera always at
-**192.168.4.1**. Set `camera.host: 192.168.4.1` in `config.yaml`. While the laptop's Wi-Fi is on
-`ChessCam` it has no internet over Wi-Fi, so the coach speaks in template sentences unless the AI
-is a local model or the laptop has Ethernet.
+**Your own Wi-Fi or a phone hotspot (optional).** Copy
+`firmware/CameraWebServer/wifi_config.example.h` to `wifi_config.h` (git-ignored), put the network's
+name and password in it, and flash again. It must be 2.4 GHz (iPhone: Personal Hotspot → *Maximize
+Compatibility* on). The camera is then `http://chesscam.local`, or the IP it prints on the Serial
+Monitor: set `camera.host` in `config.yaml` to match. If it can't join within 20 seconds it falls
+back to `ChessCam`.
 
 - **eduroam doesn't work**: it needs a username + password login (WPA2-Enterprise), and campus
   networks block devices from reaching each other.
-- Windows and macOS sometimes rejoin another network after the ESP32 restarts. If the camera stops,
-  check which network the laptop is on; the log says.
-
-The addresses below use `192.168.4.1`; on the phone hotspot read `chesscam.local` instead.
+- Windows and macOS sometimes rejoin another network after the ESP32 restarts (macOS also when
+  `ChessCam` has no internet). If the camera stops, check which network the laptop is on; the log says.
 
 ### Camera endpoints
 
@@ -100,7 +90,7 @@ VGA 640×480 = 10, **SVGA 800×600 = 11** (used), XGA 1024×768 = 12. The progra
 checks the size of the image it gets back.
 
 `firmware/CameraWebServer/snapshot.py` is a small standalone tool that saves snapshots:
-`python firmware/CameraWebServer/snapshot.py chesscam.local -n 5 -d 1`.
+`python firmware/CameraWebServer/snapshot.py 192.168.4.1 -n 5 -d 1`.
 
 ## Mounting and orientation
 
@@ -144,29 +134,3 @@ Likely causes (not yet confirmed):
 
 Effect on the program: a slow camera only delays when a move is read (the board must be seen still
 in 2 consecutive frames). It doesn't cause wrong moves.
-
-## The e-paper screen
-
-A Waveshare 7.5" e-Paper (V2, 800×480, black and white) on the Waveshare e-Paper ESP32 Driver
-Board. The panel's ribbon cable plugs into the driver board; nothing is soldered. The pins are
-fixed by that board: BUSY 25, RST 26, DC 27, CS 15, CLK 13, DIN 14.
-
-The firmware is dumb on purpose. The laptop draws the whole screen with Pillow
-([`coach/display.py`](../../coach/display.py)) and the ESP32 copies pixels, so changing the layout
-never means reflashing.
-
-![Fig. 6: the e-paper screen](../media/fig6-epaper.png)
-
-1. Arduino IDE: install the **esp32** boards package and the **GxEPD2** library (Library Manager;
-   it brings Adafruit GFX).
-2. Copy `firmware/EinkCoach/config.example.h` to `config.h` (git-ignored): hotspot name and
-   password, `COACH_HOST` (the laptop's IP or its `name.local`; the coach prints both at startup)
-   and `COACH_PORT`.
-3. Board **ESP32 Dev Module**, upload `firmware/EinkCoach/EinkCoach.ino`.
-
-It polls `GET /display/version` every 3 s and downloads `GET /display.bmp` only when the version
-changed. Updates are partial refreshes (fast, no flash); every 8th is a full refresh to clear
-ghosting. Both numbers are in `config.h`.
-
-If the panel stays blank, check the driver board's A/B switch position for your panel in
-Waveshare's manual.

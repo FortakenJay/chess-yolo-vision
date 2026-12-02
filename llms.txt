@@ -1,6 +1,6 @@
 # Chess YOLO Vision
 
-> A camera that watches a real chess board, a swappable engine that judges each move, and a coach that speaks up when it matters.
+> A camera that watches a real chess board and writes down the game, with a swappable engine judging each position.
 
 ## For agents
 

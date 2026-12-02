@@ -19,10 +19,10 @@ pre-commit install                     # optional: run the checks below on every
 
 | Tool | Command | What it guards |
 |---|---|---|
-| **pytest** | `python -m pytest -q` | 115 tests, no camera needed (see [Testing](Testing.md)) |
+| **pytest** | `python -m pytest -q` | 86 tests, no camera needed (see [Testing](Testing.md)) |
 | **ruff** (lint) | `ruff check .` | pycodestyle, pyflakes, import order, bugbear, pyupgrade, simplify, pylint, naming, and a complexity cap of 15 per function |
 | **ruff** (format) | `ruff format .` | One formatting style, 120 columns |
-| **mypy** | `mypy` | Types across `chessreader/`, `coach/`, `engines/` and `ai/`, with the pydantic plugin and `check_untyped_defs` |
+| **mypy** | `mypy` | Types across `chessreader/`, `engines/` and `ai/`, with the pydantic plugin and `check_untyped_defs` |
 | **engine check** | `python run.py engine check` | The configured engine meets the contract in `engines/base.py` |
 | **vulture** | `vulture chessreader tests tools tools/vulture_whitelist.py --min-confidence 60` | Dead code. Names used only by a framework are listed in `tools/vulture_whitelist.py` |
 | **radon** | `radon cc chessreader -s -n C` | Complexity report, for finding the next function to split |
@@ -54,7 +54,7 @@ git push origin v0.10.0
 All of them pass on `main`. A few ruff rules are switched off on purpose, each with its reason in
 `pyproject.toml`: magic numbers (vision thresholds are named in `config.yaml` or explained where
 used), many-argument functions (drawing helpers mirror OpenCV), imports inside functions (YOLO and
-the coach's server stay off the startup path), and `int(round(x))`, which stays explicit because
+the setup checks stay off the startup path), and `int(round(x))`, which stays explicit because
 OpenCV needs real Python ints from numpy values.
 
 ## Verifying a change to the reader
@@ -80,26 +80,25 @@ for s in $(ls sessions); do python run.py replay sessions/$s > /tmp/after_$s.txt
 
 and diff against the same run on the old code. The 2026-10-21 cleanup was checked this way: all 12
 sessions replayed byte-identically, and `eval_sessions.py` gave the same 0-wrong results before and
-after. So was the 2026-12-02 refactor that added the engine socket and the coach.
+after. So was the 2026-12-02 refactor that added the engine socket.
 
 ## Code structure
 
-Four packages, one job each. Arrows are imports; nothing points back up.
+Three packages. Arrows are imports; nothing points back up.
 
 ```
 run.py → chessreader/main.py (every command)
-           ├─ play / replay / check / view / record     the camera half (below)
-           ├─ coach            → coach/__main__.py       the coach server
-           └─ doctor / engine / ai → chessreader/doctor.py   setup checks
+           ├─ play / replay / check / view / record        the camera
+           └─ doctor / engine / ai → chessreader/doctor.py  setup checks, engine analyse
 
-engines/   the socket.   base.py (contract) · uci.py · loader.py · check.py · example_engine.py · my_engine.py
-ai/        the words.    providers.py (one row per provider) · client.py (one client for all)
-coach/     the coach.    judge.py → engines/     coach.py → ai/     service.py · server.py · memory.py · display.py
-chessreader/ the camera. engine.py → engines/    confirm.py → ai/ (tier 3 only)    coach_bridge.py → HTTP → coach
+engines/     the socket.  base.py (contract) · uci.py · loader.py · check.py · example_engine.py · my_engine.py
+ai/          optional.    providers.py (one row per provider) · client.py (one client for all)
+chessreader/ the camera.  engine.py → engines/   confirm.py → ai/ (tier 3 only)   coach_bridge.py → HTTP → a listener
 ```
 
-`engines/` and `ai/` import nothing from the rest, so either can be tested or reused alone. The
-camera and the coach are separate processes that talk over HTTP, so either runs without the other.
+`engines/` and `ai/` import nothing from the rest, so either can be tested or reused alone.
+`chessreader` offers a `coach` command only when a `coach/` folder exists beside it; that is how
+[Pawnder](https://github.com/FortakenJay/pawnder) shares these files unchanged.
 
 The camera half:
 

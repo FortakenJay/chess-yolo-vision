@@ -24,10 +24,10 @@ names it; else drop the provider's `extra` fields. Each change is remembered on 
 
 ## Callers
 
-- `coach/coach.py` `Coach._say(facts, fallback)`: `chat(LIVE_SYSTEM, facts, max_tokens=600,
-  temperature=0.6)`, truncated to 280 chars; any exception → template, source `"template"`.
 - `chessreader/confirm.py` `LlmJudge.choose`: two JPEGs + candidates; accepts only a listed UCI move.
   On only when `ai.check_unsure_moves` (play) or `--ai` (replay).
+- `chessreader/doctor.py` `cmd_ai`: `check` sends `SAMPLE_SYSTEM` + `SAMPLE_FACTS`; `models` lists.
+- In Pawnder, the coach words its comments through the same client.
 
 ## Rules
 

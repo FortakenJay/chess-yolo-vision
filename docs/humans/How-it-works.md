@@ -1,8 +1,7 @@
 # How it works
 
-Two halves. The camera half (`chessreader/`) reads the moves and is steps 1 to 11. The coach half
-(`coach/`, with `engines/` and `ai/`) decides when to speak and is [step 12](#12-the-coach--coach). For the
-big picture first, see [Architecture](Architecture.md).
+How a move gets from pixels to a PGN, in eleven steps. For the big picture first, see
+[Architecture](Architecture.md).
 
 ```
 camera ─▶ stream.py ─▶ session.py ──────────────────────────────────────────────────────┐
@@ -272,37 +271,9 @@ downloaded; every line is checked for legality by the tests.
   the opening display and PGN tags off. Any TSV with the columns `eco`, `name`, `pgn` can replace it
   (`openings.book`).
 
-## 12. The coach — `coach/`
+## After the record
 
-The camera half ends when a move is accepted. `chessreader/coach_bridge.py` then posts the new
-position (a FEN) to the coach server, on a background thread, and goes back to watching. A coach
-that is down costs one log line.
-
-```
-POST /position {fen} ─▶ game.py     which legal move leads to this FEN? (bad reads are flagged, not played)
-                        judge.py    asks the engine: eval before, eval after, best move, the reply
-                        motifs.py   names the tactic on the board: fork, pin, skewer, hanging piece, ...
-                        coach.py    speak or stay silent? (the engine's numbers decide, nothing else)
-                        ai/         turns the facts into one sentence; a template if there is no key
-                        memory.py   SQLite: "3rd game in a row with knight forks"
-                        display.py  draws the 800x480 e-paper screen
-                        server.py   web page, /display.bmp for the ESP32
-```
-
-- **When it speaks.** After the coached side's mistake: the move lost at least `coach.mistake_cp`
-  centipawns (150; 300 or more is called a blunder), or missed a mate in 3 or less. Or when the
-  opponent's move sets up a real tactic: passing would lose `coach.threat_cp` (250) or get mated,
-  and the tactic is a fork, pin, skewer, discovered attack or back-rank mate. Every other move is
-  met with silence.
-- **The engine is the judge.** The coach decides from the engine's numbers alone. The AI is never
-  asked whether a move was good. It gets the facts (move played, eval before and after, best move,
-  the punishing line, the tactic, the recurring pattern) and writes one sentence of at most 25
-  words. The web page shows the exact facts sent with every comment, so you can check it.
-- **No key, no problem.** Without an AI key, or when the request fails, a template says the same
-  facts. The board, the screen and the memory keep working.
-- **Threat check.** UCI has no portable "pass" move, so the judge flips the side to move on a copy
-  of the board and asks the engine what the opponent would do. That works with any engine.
-- **Memory.** Every mistake is stored with its tactic tags. The recurring-weakness line counts
-  consecutive games that had the same tag.
-- **Misreads.** A FEN that no legal move explains is rejected and counted; the game carries on from
-  the last good position. A position equal to the one before the last move is a takeback.
+That is where this repo stops: a PGN, an evaluation, and (when `coach.url` is set) each accepted
+position posted over HTTP by `chessreader/coach_bridge.py` on a background thread. What a listener
+does with it is its own business. [Pawnder](https://github.com/FortakenJay/pawnder) asks the engine
+whether the move was a mistake and says so in a sentence.

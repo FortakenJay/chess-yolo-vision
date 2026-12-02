@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" width="960" height="500" role="img" aria-labelledby="t d">
   <title id="t">Three ways to plug in an engine</title>
-  <desc id="d">Route A: you have an evaluation function, edit one function in engines/my_engine.py. Route B: you have your own search, write one analyse method. Route C: your engine is a UCI program, set its path in config.yaml. All three meet one contract: a board and a time budget in, lines out. The camera's Board window and the coach both read from that socket.</desc>
+  <desc id="d">Route A: you have an evaluation function, edit one function in engines/my_engine.py. Route B: you have your own search, write one analyse method. Route C: your engine is a UCI program, set its path in config.yaml. All three meet one contract: a board and a time budget in, lines out. The Board window and the engine analyse command both read from that socket.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#aaa69e"/></marker>
     <style>
@@ -59,10 +59,10 @@
   <text class="say" x="756" y="186">Board window: eval bar,</text>
   <text class="say" x="756" y="204">best move, top lines</text>
   <rect class="box" x="742" y="228" width="194" height="76"/>
-  <text class="num" x="756" y="252" style="letter-spacing:.02em">coach/judge.py</text>
-  <text class="say" x="756" y="274">Coach: was that a blunder?</text>
-  <text class="say" x="756" y="292">What does it allow?</text>
+  <text class="num" x="756" y="252" style="letter-spacing:.02em">run.py engine analyse</text>
+  <text class="say" x="756" y="274">A game judged move by</text>
+  <text class="say" x="756" y="292">move. Also: a coach.</text>
 
-  <text class="fig" x="24" y="446">Fig. 5: three ways in, one socket. The camera and the coach never know which engine answered.</text>
+  <text class="fig" x="24" y="446">Fig. 4: three ways in, one socket. Whoever asks never knows which engine answered.</text>
   <text class="num" x="24" y="476" style="font-size:11px">JIH ET AL., 2026</text>
 </svg>

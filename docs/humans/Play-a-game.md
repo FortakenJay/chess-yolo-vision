@@ -13,10 +13,10 @@ python run.py <command> [options]
 |---|---|
 | `play` | Play a game (default). Opens the Camera and Board windows |
 | `play --start` | Same, but finds the board and starts the game automatically when the starting position is seen |
-| `coach` | Run the coach: server, web page, e-paper screen. `coach --replay <pgn>` feeds it a game with no camera |
-| `doctor` | Check this computer: packages, engine, AI key, camera |
+| `doctor` | Check this computer: packages, engine, camera |
 | `engine check` | Does the engine in `config.yaml` meet the contract? ([Plug in your engine](Plug-in-your-engine.md)) |
-| `ai check` / `ai models` | One test sentence from the AI / the models your key can use ([Pick your AI](Pick-your-AI.md)) |
+| `engine analyse [pgn]` | Watch that engine judge a game, move by move. No camera needed |
+| `ai check` / `ai models` | Only for the optional tier 3: one test request to the AI / the models your key can use |
 | `replay <folder or video> [--pgn file] [--ai]` | Run a recorded game through the reader and report accuracy |
 | `check` | Checks the Wi-Fi/camera, applies camera settings, measures frames per second. No windows |
 | `calibrate` | Find the board again (interactive), then show the live views |
@@ -27,8 +27,7 @@ Every command accepts `--config <file>` to use a different settings file.
 
 ## A typical game
 
-1. Put the laptop on the same phone hotspot as the camera and run `check` if you're not sure the camera is up.
-   Want the coach too? Start `python run.py coach` in a second terminal first.
+1. Connect the laptop's Wi-Fi to `ChessCam` and run `check` if you're not sure the camera is up.
 2. Set up the starting position.
 3. `python run.py play --start`
 4. The Board window shows the board from above with white at the bottom, and the eval panel.
