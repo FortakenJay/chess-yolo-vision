@@ -62,9 +62,9 @@ Click one of the windows first so it receives the key presses.
 | N | after a game | Start a new game (same calibration) |
 | Q | any time | Quit. An unfinished game is saved with result `*` |
 
-## Club night
+## Club night (untested)
 
-One camera per board, many games. Name the board and the players so every PGN says who played:
+Built for a club night and not yet run at a real one. One camera per board, many games. Name the board and the players so every PGN says who played:
 
 ```bash
 python run.py play --start --event "Club night" --board 3 --white sakenetal --black Petrov
