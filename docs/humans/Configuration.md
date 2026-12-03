@@ -146,7 +146,9 @@ the margins of real moves before changing it.
 | `exports_dir` | `exports` | Where PGNs go |
 | `sessions_dir` | `sessions` | Where session recordings go |
 | `record_frames` | `true` | Save every frame (about 50 KB each) for replay testing |
-| `white`, `black` | `White`, `Black` | Player names in the PGN |
+| `white`, `black` | `White`, `Black` | Player names in the PGN. `play --white/--black` and the **P** key change them. A LEAK username lets LEAK find the player's side |
+| `event` | `Casual Game` | The PGN's Event tag, e.g. `Club night` (`play --event`) |
+| `board` | `''` | Which board at a club night (`play --board 3`): written as a `Board` tag. Empty: no tag |
 
 ## pieces — YOLO (promotion only)
 

@@ -154,8 +154,10 @@ class StorageSettings(BaseModel):
     exports_dir: str = "exports"
     sessions_dir: str = "sessions"
     record_frames: bool = True  # keep every frame for replay testing
-    white: str = "White"
+    white: str = "White"  # player names in the PGN; `play --white` / `--black` and the P key change them
     black: str = "Black"
+    event: str = "Casual Game"  # e.g. "Club night"
+    board: str = ""  # which board at a club night, e.g. "3"; empty = no Board tag
 
 
 class PiecesSettings(BaseModel):

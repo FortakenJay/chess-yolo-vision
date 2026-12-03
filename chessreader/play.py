@@ -49,7 +49,9 @@ logger = logging.getLogger(__name__)
 
 CAMERA_WINDOW = "Camera"
 BOARD_WINDOW = "Board"
-KEYS = "S start  E end  G resign  A abort  N new  R reset  Z undo  X ignore  T type move  C recalibrate  Q quit"
+KEYS = (
+    "S start  E end  G resign  A abort  N new  R reset  Z undo  X ignore  T type move  P players  C recalibrate  Q quit"
+)
 SETUP_MESSAGE = "Set up the starting position, then press S."
 
 
@@ -357,7 +359,7 @@ class LiveGame:
         self.keys: dict[str, Callable[[], None]] = {
             "s": self._start, "x": self._ignore, "z": self._undo, "t": self._type_move,
             "c": self._recalibrate, "e": self._end, "r": self._reset, "g": self._resign, "a": self._abort,
-            "n": self._new_game,
+            "n": self._new_game, "p": self._players,
             **{str(n): partial(self._choose, n - 1) for n in (1, 2, 3)},
         }  # fmt: skip
         if self.services.engine:  # one listener for the game's lifetime, always feeding the current session
@@ -464,6 +466,17 @@ class LiveGame:
             self.session.phase = Phase.ENDED
             self.session.message = "Game aborted (PGN kept)."
             logger.info("Game aborted")
+
+    def _players(self) -> None:
+        """Ask for the players' names. They go in this game's PGN and every game after it on this board."""
+        st = self.settings.storage
+        white = _prompt(f"White player [{st.white}]: ").strip() or st.white
+        black = _prompt(f"Black player [{st.black}]: ").strip() or st.black
+        st.white, st.black = white, black
+        if self.session.record and self.session.phase != Phase.ENDED:
+            self.session.record.set_players(white, black)
+        self.session.message = f"Players: {white} (white) vs {black} (black)."
+        logger.info("Players: %s vs %s", white, black)
 
     def _new_game(self) -> None:
         if self.session.phase == Phase.ENDED:

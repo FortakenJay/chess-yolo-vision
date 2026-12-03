@@ -37,6 +37,7 @@ class GameRecord:
         event: str = "Casual Game",
         site: str = "ESP32 chess reader",
         starting_fen: str = chess.STARTING_FEN,
+        board: str = "",
         opening_book: OpeningBook | Literal["default"] | None = DEFAULT_BOOK,
     ) -> None:
         self.started_at = datetime.now(UTC)
@@ -49,6 +50,8 @@ class GameRecord:
         h["Date"] = self.started_at.astimezone().strftime("%Y.%m.%d")
         h["Time"] = self.started_at.astimezone().strftime("%H:%M:%S")
         h["Result"] = "*"
+        if board:
+            h["Board"] = board
         if starting_fen != chess.STARTING_FEN:
             self.game.setup(chess.Board(starting_fen))
         self.node: chess.pgn.GameNode = self.game
@@ -64,6 +67,11 @@ class GameRecord:
         while path.exists():
             path, n = directory / f"{stem}_{n}.pgn", n + 1
         return path
+
+    def set_players(self, white: str, black: str) -> None:
+        """Rename the players of the game being recorded, and save it at once."""
+        self.game.headers["White"], self.game.headers["Black"] = white, black
+        self.write()
 
     def add_move(self, move: chess.Move, tier: int, margin: float) -> str:
         san = self.board.san(move)

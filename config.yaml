@@ -114,8 +114,10 @@ storage:
   exports_dir: exports
   sessions_dir: sessions   # every frame of every game, for replay testing
   record_frames: true
-  white: White
+  white: White               # player names in the PGN; `play --white NAME` or the P key change them
   black: Black
+  event: Casual Game
+  board: ''                  # which board at a club night, e.g. '3'
 
 pieces:                      # YOLO, used only to tell what a pawn promoted to
   weights: models/pieces.pt

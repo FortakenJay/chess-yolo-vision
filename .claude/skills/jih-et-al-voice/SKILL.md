@@ -51,7 +51,7 @@ number behind it. Em dashes used for drama (a colon or a full stop does the job)
 ## Commit messages
 
 What changed and why, in one line under 72 characters, sentence case, no prefix tags. Body: the
-numbers that back it ("12 sessions replay byte-identical; 103 tests").
+numbers that back it ("12 sessions replay byte-identical; 105 tests").
 
 ## Check before you finish
 

@@ -51,6 +51,7 @@ Click one of the windows first so it receives the key presses.
 | S | before the game | Start (looks for the starting position; says why if it can't) |
 | 1, 2, 3 | when asked | Choose that move |
 | T | any time in a game | Type a move in the terminal: SAN (`Nf3`, `O-O`, `exd6`, `e8=Q`) or UCI (`g1f3`) |
+| P | any time | Name the players (terminal prompt; Enter keeps a name). Goes in this game's PGN and every game after it |
 | X | any time | "Nothing was moved": take the board as it looks now as the current position |
 | Z | any time | Undo the last move. If the board still shows a move, you're asked which one it was |
 | C | any time | Recalibrate. Only needed if the board or camera moved more than it can follow. In a game, the pieces stay; orientation is recovered from the current position |
@@ -60,6 +61,18 @@ Click one of the windows first so it receives the key presses.
 | A | in a game | Abort. The PGN is kept with result `*` |
 | N | after a game | Start a new game (same calibration) |
 | Q | any time | Quit. An unfinished game is saved with result `*` |
+
+## Club night
+
+One camera per board, many games. Name the board and the players so every PGN says who played:
+
+```bash
+python run.py play --start --event "Club night" --board 3 --white sakenetal --black Petrov
+```
+
+Between games, press **P** to put new names in (Enter keeps a name), then **N** for the next game.
+Use a player's LEAK username as their name: LEAK's Board games page then knows which side they
+played, and they only have to upload the file.
 
 ## Fixing mistakes
 

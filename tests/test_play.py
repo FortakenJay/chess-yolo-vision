@@ -106,3 +106,40 @@ def test_promotion_is_a_queen_when_the_piece_model_cannot_load(monkeypatch, capl
     assert choose(frame, None, chess.E8, True) is None
     assert choose(frame, None, chess.E8, True) is None
     assert caplog.text.count("promotions will be queens") == 1
+
+
+def test_the_p_key_names_the_players_for_this_game_and_the_next(game, fake_windows, monkeypatch):
+    settings, cal, frames = game
+    start = chess.Board()
+    grabber = FakeGrabber(frames(start, 4))
+    answers = iter(["SakenEtAl", "Petrov"])
+    monkeypatch.setattr(play, "_prompt", lambda _text: next(answers))
+    fake_windows.extend(["s", "p", "q"])
+    live = play.LiveGame(settings, grabber, cal, grabber.frames[0].image, auto_start=False)
+    live.run()
+    record = live.session.record
+    assert record is not None
+    assert (record.game.headers["White"], record.game.headers["Black"]) == ("SakenEtAl", "Petrov")
+    assert '[White "SakenEtAl"]' in record.path.read_text(encoding="utf-8")
+    assert (settings.storage.white, settings.storage.black) == ("SakenEtAl", "Petrov")  # the next game too
+
+
+def test_play_flags_set_names_event_and_board(tmp_path):
+    import argparse
+
+    from chessreader.main import apply_players
+    from chessreader.storage import GameRecord
+
+    settings = Settings()
+    args = argparse.Namespace(white="SakenEtAl", black=" Petrov ", event="Club night", board="3")
+    apply_players(settings, args)
+    st = settings.storage
+    record = GameRecord(tmp_path, st.white, st.black, event=st.event, board=st.board)
+    headers = record.game.headers
+    assert (headers["White"], headers["Black"], headers["Event"], headers["Board"]) == (
+        "SakenEtAl",
+        "Petrov",
+        "Club night",
+        "3",
+    )
+    assert "Board" not in GameRecord(tmp_path).game.headers  # no board given: no tag

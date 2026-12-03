@@ -226,7 +226,9 @@ class GameSession:
             resolve_path(st.exports_dir),
             st.white,
             st.black,
+            event=st.event,
             starting_fen=position.fen(),
+            board=st.board,
             opening_book=book_for(self.s.openings),
         )
         self._set_reference(frame)

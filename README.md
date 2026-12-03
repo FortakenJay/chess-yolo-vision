@@ -157,7 +157,7 @@ Measured, with the conditions. Details and dates: [Testing](docs/humans/Testing.
 | Synthetic 16-move game at about 1 frame per second | 16 of 16 read, 94% without asking |
 | The 2026-12-02 refactor that added the engine socket | All 12 recorded sessions replay byte-identical to the code before it |
 | The example home-made engine on the bundled game | Flags the same blunder Stockfish does (9... Qc8) |
-| Test suite | 103 tests; no camera, key or network needed |
+| Test suite | 105 tests; no camera, key or network needed |
 
 ## Limitations
 

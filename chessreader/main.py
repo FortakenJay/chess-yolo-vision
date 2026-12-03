@@ -265,6 +265,10 @@ def build_parser() -> argparse.ArgumentParser:
     if HAS_COACH:  # its options are parsed by coach/__main__.py
         sub.add_parser("coach", help=COMMANDS["coach"], parents=[common], add_help=False)
     add["play"].add_argument("--start", action="store_true", help="find the board and start the game automatically")
+    add["play"].add_argument("--white", help="White's name in the PGN (a LEAK username lets LEAK find your side)")
+    add["play"].add_argument("--black", help="Black's name in the PGN")
+    add["play"].add_argument("--event", help='the PGN Event, e.g. "Club night"')
+    add["play"].add_argument("--board", help="which board this camera watches, e.g. 3")
     add["replay"].add_argument("source", help="a session folder or a video file")
     add["replay"].add_argument("--pgn", help="ground-truth PGN to score against")
     add["replay"].add_argument("--ai", "--llm", dest="ai", action="store_true", help="allow tier 3 (costs API calls)")
@@ -291,6 +295,15 @@ def run_setup_command(args: argparse.Namespace, settings: Settings) -> int:
     return doctor.cmd_doctor(settings)
 
 
+def apply_players(settings: Settings, args: argparse.Namespace) -> None:
+    """`play --white/--black/--event/--board` override config.yaml's storage block for this run."""
+    st = settings.storage
+    for field in ("white", "black", "event", "board"):
+        value = getattr(args, field, None)
+        if value:
+            setattr(st, field, value.strip())
+
+
 def run_camera_command(args: argparse.Namespace, settings: Settings) -> int:
     log_file = setup_logging(settings)
     logger.info("Logging to %s", log_file)
@@ -299,6 +312,7 @@ def run_camera_command(args: argparse.Namespace, settings: Settings) -> int:
     if args.command == "record":
         return cmd_record(settings)
     if args.command == "play":
+        apply_players(settings, args)
         return cmd_play(settings, args.start)
     if args.command == "replay":
         from .replay import run_replay
